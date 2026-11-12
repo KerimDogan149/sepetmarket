@@ -1,0 +1,67 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using SepetMarket.Models.Enums;
+
+namespace SepetMarket.Models.Entities;
+
+public class Sale : BaseEntity
+{
+    [Required]
+    [MaxLength(30)]
+    public string ReceiptNo { get; set; } = string.Empty;
+
+    public DateTime SaleDate { get; set; } = DateTime.Now;
+
+    /// <summary>
+    /// İndirim öncesi ara toplam
+    /// </summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal SubTotal { get; set; }
+
+    /// <summary>
+    /// Uygulanan genel indirim tutarı
+    /// </summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal DiscountAmount { get; set; }
+
+    /// <summary>
+    /// Müşteriden tahsil edilen net toplam tutar (SubTotal - DiscountAmount)
+    /// </summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal TotalAmount { get; set; }
+
+    /// <summary>
+    /// Nakit ödenen kısım (Nakit ve Parçalı ödemeler için)
+    /// </summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal CashPaid { get; set; }
+
+    /// <summary>
+    /// Kredi kartı ile ödenen kısım (Kart ve Parçalı ödemeler için)
+    /// </summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal CardPaid { get; set; }
+
+    [Required]
+    public PaymentMethod PaymentMethod { get; set; } = PaymentMethod.Cash;
+
+    /// <summary>
+    /// Fiş iptal/iade edildi mi?
+    /// </summary>
+    public bool IsCancelled { get; set; } = false;
+
+    public DateTime? CancelledAt { get; set; }
+
+    [MaxLength(250)]
+    public string? CancelReason { get; set; }
+
+    /// <summary>
+    /// Satışı gerçekleştiren kasiyer/kullanıcı
+    /// </summary>
+    public string? AppUserId { get; set; }
+    public AppUser? AppUser { get; set; }
+
+    // Navigation Property
+    public ICollection<SaleItem> SaleItems { get; set; } = new List<SaleItem>();
+}
+

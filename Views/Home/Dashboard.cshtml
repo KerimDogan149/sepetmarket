@@ -1,0 +1,217 @@
+@model SepetMarket.Models.ViewModels.DashboardViewModel
+@using SepetMarket.Data
+@using SepetMarket.Models.Enums
+@{
+    ViewData["Title"] = "Mağaza Özet Paneli";
+    var isAdmin = User.IsInRole(DbSeeder.RoleAdmin);
+}
+
+<!-- Üst İstatistik Kartları (Koyu Tema) -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Bugünkü Toplam Ciro</div>
+                    <h4 class="fw-bold mb-0 text-white">@Model.TodayRevenue.ToString("N2") ₺</h4>
+                    <small class="text-secondary">@Model.TodaySalesCount adet satış fişi</small>
+                </div>
+                <div class="stat-icon bg-success bg-opacity-25 text-success">
+                    <i class="bi bi-cash-stack"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Bugün Nakit / Kart</div>
+                    <div class="fw-bold">
+                        <span class="text-success">@Model.TodayCashTotal.ToString("N2") ₺</span>
+                        <span class="text-secondary mx-1">/</span>
+                        <span class="text-info">@Model.TodayCardTotal.ToString("N2") ₺</span>
+                    </div>
+                    <small class="text-secondary">Nakit / Kredi Kartı Dağılımı</small>
+                </div>
+                <div class="stat-icon bg-info bg-opacity-25 text-info">
+                    <i class="bi bi-credit-card-2-front"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Aktif Ürün Çeşidi</div>
+                    <h4 class="fw-bold mb-0 text-white">@Model.TotalActiveProducts</h4>
+                    <small class="text-secondary">Satışa hazır barkodlu ürün</small>
+                </div>
+                <div class="stat-icon bg-primary bg-opacity-25 text-primary">
+                    <i class="bi bi-box-seam"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Kritik Stok Uyarısı</div>
+                    <h4 class="fw-bold mb-0 @(Model.CriticalStockCount > 0 ? "text-danger" : "text-success")">
+                        @Model.CriticalStockCount Ürün
+                    </h4>
+                    <small class="text-secondary">Azalan veya tükenen stoklar</small>
+                </div>
+                <div class="stat-icon bg-danger bg-opacity-25 text-danger">
+                    <i class="bi bi-exclamation-octagon"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hızlı İşlem Kısayolları -->
+<div class="card dark-panel-card mb-4">
+    <div class="card-body p-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-lightning-charge-fill text-warning fs-5"></i>
+            <span class="fw-semibold text-white">Hızlı İşlemler:</span>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-controller="Pos" asp-action="Index" class="btn btn-success btn-sm px-3 fw-semibold">
+                <i class="bi bi-upc-scan me-1"></i> POS Kasa Ekranını Aç
+            </a>
+            @if (isAdmin)
+            {
+                <a asp-controller="Products" asp-action="Create" class="btn btn-outline-info btn-sm px-3">
+                    <i class="bi bi-plus-circle me-1"></i> Yeni Ürün Tanımla
+                </a>
+                <a asp-controller="Stock" asp-action="Index" class="btn btn-outline-light btn-sm px-3">
+                    <i class="bi bi-box-arrow-in-down me-1"></i> Hızlı Stok Girişi Yap
+                </a>
+                <a asp-controller="Finance" asp-action="Index" class="btn btn-outline-warning btn-sm px-3">
+                    <i class="bi bi-graph-up-arrow me-1"></i> Mali Raporu Gör
+                </a>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Kritik Stoktaki Ürünler -->
+    <div class="col-lg-6">
+        <div class="card dark-panel-card h-100">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 pt-3 pb-2 px-4 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-danger">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> Kritik Stok Seviyesindeki Ürünler
+                </h6>
+                @if (isAdmin)
+                {
+                    <a asp-controller="Stock" asp-action="Index" class="btn btn-sm btn-outline-light">Stok Ekle</a>
+                }
+            </div>
+            <div class="card-body px-4 pt-2">
+                @if (!Model.CriticalStockProducts.Any())
+                {
+                    <div class="text-center py-4 text-secondary small">
+                        <i class="bi bi-check2-circle fs-2 text-success d-block mb-1"></i>
+                        Kritik stok seviyesinin altında ürün bulunmuyor.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover align-middle mb-0 small" style="--bs-table-bg: transparent;">
+                            <thead>
+                                <tr class="text-secondary">
+                                    <th>Barkod</th>
+                                    <th>Ürün Adı</th>
+                                    <th class="text-center">Kalan Stok</th>
+                                    <th class="text-center">Kritik Eşik</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.CriticalStockProducts)
+                                {
+                                    <tr>
+                                        <td class="font-monospace text-secondary">@item.Barcode</td>
+                                        <td class="fw-semibold text-white">@item.Name</td>
+                                        <td class="text-center">
+                                            <span class="badge bg-danger">@item.StockQuantity @item.Unit</span>
+                                        </td>
+                                        <td class="text-center text-secondary">@item.CriticalStockLevel @item.Unit</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Son Yapılan Satışlar -->
+    <div class="col-lg-6">
+        <div class="card dark-panel-card h-100">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 pt-3 pb-2 px-4 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-white">
+                    <i class="bi bi-receipt me-1 text-success"></i> Son Kesilen Satış Fişleri
+                </h6>
+                <a asp-controller="Sales" asp-action="Index" class="btn btn-sm btn-outline-light">Tümünü Gör</a>
+            </div>
+            <div class="card-body px-4 pt-2">
+                @if (!Model.RecentSales.Any())
+                {
+                    <div class="text-center py-4 text-secondary small">
+                        <i class="bi bi-cart-x fs-2 d-block mb-1"></i>
+                        Henüz satış işlemi gerçekleştirilmedi.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover align-middle mb-0 small" style="--bs-table-bg: transparent;">
+                            <thead>
+                                <tr class="text-secondary">
+                                    <th>Fiş No</th>
+                                    <th>Tarih</th>
+                                    <th>Ödeme</th>
+                                    <th class="text-end">Tutar</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var sale in Model.RecentSales)
+                                {
+                                    <tr class="@(sale.IsCancelled ? "opacity-50 text-decoration-line-through" : "")">
+                                        <td class="font-monospace fw-semibold text-white">@sale.ReceiptNo</td>
+                                        <td class="text-secondary">@sale.SaleDate.ToString("dd.MM.yyyy HH:mm")</td>
+                                        <td>
+                                            @if (sale.PaymentMethod == PaymentMethod.Cash)
+                                            {
+                                                <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50">Nakit</span>
+                                            }
+                                            else if (sale.PaymentMethod == PaymentMethod.CreditCard)
+                                            {
+                                                <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-50">Kredi Kartı</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50">Parçalı</span>
+                                            }
+                                        </td>
+                                        <td class="text-end fw-bold text-white">@sale.TotalAmount.ToString("N2") ₺</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

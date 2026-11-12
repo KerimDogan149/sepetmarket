@@ -1,0 +1,545 @@
+@using SepetMarket.Models.Entities
+@using SepetMarket.Models.Enums
+@{
+    ViewData["Title"] = "Stok Yönetimi & Hızlı Stok Girişi";
+    var products = ViewBag.Products as List<Product> ?? new List<Product>();
+    var criticalProducts = ViewBag.CriticalProducts as List<Product> ?? new List<Product>();
+    var recentMovements = ViewBag.RecentMovements as List<StockMovement> ?? new List<StockMovement>();
+    int? selectedProductId = ViewBag.SelectedProductId as int?;
+}
+
+<div class="row g-4">
+    <!-- Sol: Hızlı Stok Giriş / Çıkış / Zayi Formu -->
+    <div class="col-lg-5">
+        <div class="card dark-panel-card">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 pt-3 pb-2 px-4">
+                <h6 class="fw-bold mb-0 text-white">
+                    <i class="bi bi-box-arrow-in-down me-2 text-success"></i>Hızlı Stok Giriş / Çıkış İşlemi
+                </h6>
+            </div>
+            <div class="card-body p-4">
+                <!-- Barkod Okutarak Hızlı Seçim -->
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-info">
+                        <i class="bi bi-upc-scan me-1"></i>Barkod Okutarak Hızlı Seç
+                    </label>
+                    <input type="text" id="quickBarcodeScan" class="form-control font-monospace"
+                           placeholder="Barkodu okutun ve Enter'a basın..." autofocus />
+                    <div id="barcodeScanMsg" class="small mt-1 d-none"></div>
+                </div>
+
+                <hr class="border-secondary border-opacity-25" />
+
+                <form asp-action="AddMovement" method="post">
+                    <!-- Ürün Seçimi -->
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary">Ürün Seçiniz *</label>
+                        <select name="productId" id="productSelect" class="form-select" required>
+                            <option value=""></option>
+                            @foreach (var p in products)
+                            {
+                                if (selectedProductId == p.Id)
+                                {
+                                    <option value="@p.Id" data-barcode="@p.Barcode" data-stock="@p.StockQuantity" data-unit="@p.Unit" data-cost="@p.PurchasePrice.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" selected>
+                                        @p.Name
+                                    </option>
+                                }
+                                else
+                                {
+                                    <option value="@p.Id" data-barcode="@p.Barcode" data-stock="@p.StockQuantity" data-unit="@p.Unit" data-cost="@p.PurchasePrice.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">
+                                        @p.Name
+                                    </option>
+                                }
+                            }
+                        </select>
+
+                        <!-- Seçilen Ürünün Barkod ve Stok Rozetleri -->
+                        <div id="selectedProductInfo" class="mt-2 p-2 px-3 rounded-3 bg-dark bg-opacity-75 border border-secondary border-opacity-25 d-none">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="text-secondary small fw-semibold"><i class="bi bi-upc me-1 text-info"></i>Barkod:</span>
+                                    <span id="selectedProductBarcode" class="font-monospace text-info fw-bold small bg-dark px-2 py-0.5 rounded border border-info border-opacity-25">-</span>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="text-secondary small fw-semibold"><i class="bi bi-box-seam me-1 text-warning"></i>Mevcut Stok:</span>
+                                    <span id="selectedProductStock" class="fw-bold px-2 py-0.5 rounded small">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- İşlem Türü -->
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary">İşlem Türü *</label>
+                        <select name="movementType" id="movementTypeSelect" class="form-select" required>
+                            <option value="@((int)StockMovementType.Purchase)">➕ Mal Alımı / Toptancı Stok Girişi (+)</option>
+                            <option value="@((int)StockMovementType.Return)">↩️ Müşteri İadesi / Stoka Geri Giriş (+)</option>
+                            <option value="@((int)StockMovementType.Waste)">🗑️ Zayi / Fire / Son Kullanma Tarihi Geçen (-)</option>
+                            <option value="@((int)StockMovementType.Adjustment)">⚖️ Sayım Düzeltme (Yeni Gerçek Stoğu Yaz)</option>
+                        </select>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div id="quantityCol" class="col-sm-6">
+                            <label id="quantityLabel" class="form-label small fw-semibold text-secondary">Eklenecek Miktar *</label>
+                            <input type="number" name="quantity" id="quantityInput" class="form-control fw-bold text-white" min="1" value="10" required />
+                        </div>
+
+                        <!-- Birim Alış Maliyeti Yalnızca Mal Alımında (Purchase) Gösterilir -->
+                        <div id="unitCostCol" class="col-sm-6">
+                            <label class="form-label small fw-semibold text-secondary">Birim Alış Maliyeti (₺)</label>
+                            <input type="number" name="unitCost" id="unitCostInput" step="0.01" min="0" class="form-control" placeholder="Mevcut maliyet" />
+                            <div class="form-text text-info" style="font-size: 0.72rem;">
+                                <i class="bi bi-info-circle me-1"></i>Mevcut stokla harmanlanıp otomatik ortalama maliyet hesaplanır.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label small fw-semibold text-secondary">Açıklama / İrsaliye No</label>
+                        <input type="text" name="note" class="form-control" placeholder="Örn: Toptancı irsaliye #452 veya Kırık ürün" maxlength="250" />
+                    </div>
+
+                    <button type="submit" class="btn-form-submit w-100 py-2 fw-bold justify-content-center">
+                        <i class="bi bi-check2-circle me-1"></i>
+                        <span>Stok Hareketini Uygula</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sağ: Kritik Stok Uyarıları ve Son Hareketler -->
+    <div class="col-lg-7">
+        <!-- Kritik Stok Uyarı Kartı -->
+        <div class="card dark-panel-card mb-4">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 pt-3 pb-2 px-4 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-danger">
+                    <i class="bi bi-exclamation-octagon-fill me-2"></i>Kritik Stoktaki Ürünler (@criticalProducts.Count)
+                </h6>
+                <span class="small text-secondary">Listeden tek tıkla seçip stok ekleyebilirsiniz</span>
+            </div>
+            <div class="card-body p-0">
+                @if (!criticalProducts.Any())
+                {
+                    <div class="p-4 text-center text-secondary small">
+                        <i class="bi bi-check-circle text-success fs-3 d-block mb-1"></i>
+                        Kritik stok seviyesinde ürün bulunmuyor.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover align-middle mb-0 small" style="--bs-table-bg: transparent;">
+                            <thead>
+                                <tr class="text-secondary border-bottom border-secondary border-opacity-25">
+                                    <th class="ps-4">Barkod</th>
+                                    <th>Ürün</th>
+                                    <th class="text-center">Mevcut</th>
+                                    <th class="text-center">Kritik Sınır</th>
+                                    <th class="text-end pe-4">Hızlı Seç</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var cp in criticalProducts)
+                                {
+                                    <tr class="critical-product-row">
+                                        <td class="ps-4 font-monospace text-secondary">@cp.Barcode</td>
+                                        <td>
+                                            <a asp-controller="Products" asp-action="Details" asp-route-id="@cp.Id" asp-route-from="stock"
+                                               class="product-badge-link"
+                                               title="@cp.Name ürününün detaylarını görüntüle">
+                                                <i class="bi bi-box-seam text-info"></i>
+                                                <span>@cp.Name</span>
+                                                <i class="bi bi-box-arrow-up-right badge-link-icon"></i>
+                                            </a>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge bg-danger">@cp.StockQuantity @cp.Unit</span>
+                                        </td>
+                                        <td class="text-center text-secondary">@cp.CriticalStockLevel @cp.Unit</td>
+                                        <td class="text-end pe-4">
+                                            <button type="button" class="btn-quick-select"
+                                                    onclick="selectProductForStock(@cp.Id)"
+                                                    title="Bu ürünü formda seç">
+                                                <i class="bi bi-arrow-left-circle-fill"></i>
+                                                <span>Seç</span>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if (criticalProducts.Count > 5)
+                    {
+                        <div class="card-footer bg-transparent border-secondary border-opacity-25 py-2 px-4 d-flex justify-content-between align-items-center">
+                            <small class="text-secondary" id="criticalPageInfo"></small>
+                            <nav aria-label="Kritik stok sayfalama">
+                                <ul class="pagination pagination-sm mb-0 gap-1" id="criticalPaginationNav">
+                                </ul>
+                            </nav>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+
+        <!-- Son Stok Hareketleri -->
+        <div class="card dark-panel-card">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 pt-3 pb-2 px-4 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-white">
+                    <i class="bi bi-clock-history me-2 text-info"></i>Son 10 Stok Hareketi
+                </h6>
+                <a asp-action="Movements" class="btn-view-history" title="Tüm stok geçmişini inceleyin">
+                    <i class="bi bi-clock-history"></i>
+                    <span>Tüm Geçmişi Gör</span>
+                    <i class="bi bi-arrow-right arrow-icon"></i>
+                </a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mb-0 small" style="--bs-table-bg: transparent;">
+                        <thead>
+                            <tr class="text-secondary border-bottom border-secondary border-opacity-25">
+                                <th class="ps-4">Tarih</th>
+                                <th>Ürün</th>
+                                <th>İşlem</th>
+                                <th class="text-center">Değişim</th>
+                                <th class="text-center">Yeni Stok</th>
+                                <th class="pe-4">Açıklama</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var mov in recentMovements.Take(10))
+                            {
+                                var isPositive = mov.NewStock >= mov.PreviousStock;
+                                <tr>
+                                    <td class="ps-4 text-secondary">@mov.CreatedAt.ToString("dd.MM HH:mm")</td>
+                                    <td>
+                                        @if (mov.ProductId > 0)
+                                        {
+                                            <a asp-controller="Products" asp-action="Details" asp-route-id="@mov.ProductId" asp-route-from="stock"
+                                               class="product-badge-link" title="@(mov.Product?.Name) ürün detayını görüntüle">
+                                                <i class="bi bi-box-seam text-info"></i>
+                                                <span>@(mov.Product?.Name ?? "-")</span>
+                                                <i class="bi bi-box-arrow-up-right badge-link-icon"></i>
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-white">@(mov.Product?.Name ?? "-")</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @switch (mov.MovementType)
+                                        {
+                                            case StockMovementType.Purchase:
+                                                <span class="badge bg-success bg-opacity-25 text-success">Mal Alımı</span>
+                                                break;
+                                            case StockMovementType.Sale:
+                                                <span class="badge bg-info bg-opacity-25 text-info">Satış</span>
+                                                break;
+                                            case StockMovementType.Return:
+                                                <span class="badge bg-primary bg-opacity-25 text-primary">İade</span>
+                                                break;
+                                            case StockMovementType.Waste:
+                                                <span class="badge bg-danger bg-opacity-25 text-danger">Zayi/Fire</span>
+                                                break;
+                                            case StockMovementType.Adjustment:
+                                                <span class="badge bg-warning bg-opacity-25 text-warning">Sayım</span>
+                                                break;
+                                        }
+                                    </td>
+                                    <td class="text-center fw-bold @(isPositive ? "text-success" : "text-danger")">
+                                        @mov.PreviousStock <i class="bi bi-arrow-right mx-1"></i> @mov.NewStock
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-secondary bg-opacity-25 text-white">@mov.NewStock</span>
+                                    </td>
+                                    <td class="pe-4 text-secondary text-truncate" style="max-width: 150px;" title="@mov.Note">
+                                        @mov.Note
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let productTomSelect = null;
+        let movementTomSelect = null;
+        let isFromBarcodeScan = false;
+
+        document.addEventListener('DOMContentLoaded', function () {
+            // Ürün Seçimi Tom Select (Yazarak Filtreleme & Arama)
+            const prodEl = document.getElementById('productSelect');
+            if (prodEl && typeof TomSelect !== 'undefined') {
+                productTomSelect = new TomSelect(prodEl, {
+                    dropdownParent: 'body',
+                    create: false,
+                    maxItems: 1,
+                    allowEmptyOption: false,
+                    placeholder: 'Ürün adı yazarak arayın veya seçin...',
+                    render: {
+                        item: function (data, escape) {
+                            return '<div class="item font-monospace fw-semibold">' + escape(data.text) + '</div>';
+                        },
+                        option: function (data, escape) {
+                            return '<div class="option"><span>' + escape(data.text) + '</span></div>';
+                        }
+                    },
+                    onChange: function (value) {
+                        onProductChange(value);
+                    }
+                });
+            }
+
+            // İşlem Türü Tom Select
+            const moveEl = document.getElementById('movementTypeSelect');
+            if (moveEl && typeof TomSelect !== 'undefined') {
+                movementTomSelect = new TomSelect(moveEl, {
+                    dropdownParent: 'body',
+                    create: false,
+                    maxItems: 1,
+                    render: {
+                        item: function (data, escape) {
+                            return '<div class="item">' + escape(data.text) + '</div>';
+                        },
+                        option: function (data, escape) {
+                            return '<div class="option"><span>' + escape(data.text) + '</span></div>';
+                        }
+                    },
+                    onChange: function (value) {
+                        updateQuantityHint(value);
+                    }
+                });
+            }
+
+            // Sayfa yüklendiğinde seçili ürün varsa bilgilerini doldur
+            const initialVal = productTomSelect ? productTomSelect.getValue() : prodEl?.value;
+            if (initialVal) {
+                onProductChange(initialVal);
+            }
+
+            // Sayfa yüklendiğinde işlem türüne göre maliyet alanını ayarla
+            const initialMoveVal = movementTomSelect ? movementTomSelect.getValue() : moveEl?.value;
+            updateQuantityHint(initialMoveVal || "1");
+
+            // Barkod okutulduğunda ürünü listeden otomatik bul
+            const quickBarcodeScan = document.getElementById('quickBarcodeScan');
+            const barcodeScanMsg = document.getElementById('barcodeScanMsg');
+            if (quickBarcodeScan) {
+                quickBarcodeScan.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const code = this.value.trim();
+                        if (!code) return;
+
+                        const opt = document.querySelector(`#productSelect option[data-barcode="${code}"]`);
+                        barcodeScanMsg.classList.remove('d-none', 'text-danger', 'text-success');
+
+                        if (opt && productTomSelect) {
+                            isFromBarcodeScan = true;
+                            productTomSelect.setValue(opt.value);
+                            isFromBarcodeScan = false;
+
+                            barcodeScanMsg.classList.remove('d-none', 'text-danger');
+                            barcodeScanMsg.classList.add('text-success');
+                            barcodeScanMsg.textContent = `✓ [${opt.text.trim()}] başarıyla seçildi!`;
+
+                            const qtyInput = document.getElementById('quantityInput');
+                            if (qtyInput) {
+                                qtyInput.focus();
+                                qtyInput.select();
+                            }
+                        } else {
+                            barcodeScanMsg.classList.remove('d-none', 'text-success');
+                            barcodeScanMsg.classList.add('text-danger');
+                            barcodeScanMsg.textContent = `✗ "${code}" barkoduna ait aktif ürün bulunamadı.`;
+                        }
+                        this.value = '';
+                    }
+                });
+            }
+        });
+
+        function onProductChange(productId) {
+            const infoBox = document.getElementById('selectedProductInfo');
+            const barcodeBadge = document.getElementById('selectedProductBarcode');
+            const stockBadge = document.getElementById('selectedProductStock');
+            const unitCostInput = document.getElementById('unitCostInput');
+            const barcodeScanMsg = document.getElementById('barcodeScanMsg');
+
+            // Kullanıcı selectbox üzerinden ürün seçtiğinde barkod alanındaki mesajı temizle
+            if (!isFromBarcodeScan && barcodeScanMsg) {
+                barcodeScanMsg.classList.add('d-none');
+                barcodeScanMsg.textContent = '';
+                barcodeScanMsg.classList.remove('text-success', 'text-danger');
+            }
+
+            if (!productId || productId === '') {
+                if (infoBox) infoBox.classList.add('d-none');
+                if (unitCostInput) unitCostInput.value = '';
+                return;
+            }
+
+            const opt = document.querySelector(`#productSelect option[value="${productId}"]`);
+            if (opt) {
+                const barcode = opt.dataset.barcode || '-';
+                const stock = parseInt(opt.dataset.stock, 10) || 0;
+                const unit = opt.dataset.unit || 'Adet';
+                const cost = opt.dataset.cost || '';
+
+                if (barcodeBadge) barcodeBadge.textContent = barcode;
+                if (stockBadge) {
+                    stockBadge.textContent = `${stock} ${unit}`;
+                    if (stock <= 0) {
+                        stockBadge.className = 'badge bg-danger text-white px-2 py-1';
+                    } else if (stock <= 5) {
+                        stockBadge.className = 'badge bg-warning text-dark px-2 py-1';
+                    } else {
+                        stockBadge.className = 'badge bg-success text-white px-2 py-1';
+                    }
+                }
+                const moveTypeVal = movementTomSelect ? movementTomSelect.getValue() : document.getElementById('movementTypeSelect')?.value;
+                const isPurchase = (moveTypeVal === "1" || moveTypeVal === 1);
+                if (unitCostInput) {
+                    unitCostInput.value = isPurchase ? (cost || '') : '';
+                }
+                if (infoBox) infoBox.classList.remove('d-none');
+            }
+        }
+
+        function selectProductForStock(productId) {
+            if (productTomSelect) {
+                productTomSelect.setValue(productId);
+            }
+            const qtyInput = document.getElementById('quantityInput');
+            if (qtyInput) {
+                qtyInput.focus();
+                qtyInput.select();
+            }
+        }
+
+        function updateQuantityHint(typeVal) {
+            const label = document.getElementById('quantityLabel');
+            const qtyInput = document.getElementById('quantityInput');
+            const costInput = document.getElementById('unitCostInput');
+            const costCol = document.getElementById('unitCostCol');
+            const qtyCol = document.getElementById('quantityCol');
+            if (!label) return;
+
+            const isPurchase = (typeVal === "1" || typeVal === 1 || typeVal === "" || !typeVal);
+
+            if (isPurchase) {
+                label.textContent = "Eklenecek Miktar *";
+                if (qtyInput) qtyInput.min = "1";
+                if (costCol) costCol.classList.remove('d-none');
+                if (qtyCol) {
+                    qtyCol.classList.remove('col-12');
+                    qtyCol.classList.add('col-sm-6');
+                }
+                // Seçili ürünün maliyetini doldur
+                const selectedProdId = productTomSelect ? productTomSelect.getValue() : document.getElementById('productSelect')?.value;
+                if (selectedProdId) {
+                    const opt = document.querySelector(`#productSelect option[value="${selectedProdId}"]`);
+                    if (opt && costInput) costInput.value = opt.dataset.cost || '';
+                }
+            } else {
+                // Mal Alımı haricindeki tüm işlemlerde (İade, Zayi, Sayım) Birim Maliyet kutusu gizlenir
+                if (costCol) costCol.classList.add('d-none');
+                if (qtyCol) {
+                    qtyCol.classList.remove('col-sm-6');
+                    qtyCol.classList.add('col-12');
+                }
+                if (costInput) costInput.value = '';
+
+                if (typeVal === "5") { // Adjustment (Sayım Düzeltme)
+                    label.textContent = "Sayılan Yeni Gerçek Stok *";
+                    if (qtyInput) qtyInput.min = "0";
+                } else if (typeVal === "4") { // Waste (Zayi / Fire)
+                    label.textContent = "Düşülecek Zayi/Fire Adedi *";
+                    if (qtyInput) qtyInput.min = "1";
+                } else if (typeVal === "2") { // Return (Müşteri İadesi)
+                    label.textContent = "İade Alınacak Miktar *";
+                    if (qtyInput) qtyInput.min = "1";
+                }
+            }
+        }
+
+        // Kritik Stok Tablosu Sayfalama (Max 5 kayıt / sayfa)
+        function initCriticalPagination() {
+            const rows = document.querySelectorAll('.critical-product-row');
+            const totalRows = rows.length;
+            const pageSize = 5;
+            if (totalRows <= pageSize) return;
+
+            const totalPages = Math.ceil(totalRows / pageSize);
+
+            function showPage(page) {
+                if (page < 1) page = 1;
+                if (page > totalPages) page = totalPages;
+
+                const start = (page - 1) * pageSize;
+                const end = start + pageSize;
+
+                rows.forEach((row, index) => {
+                    if (index >= start && index < end) {
+                        row.classList.remove('d-none');
+                    } else {
+                        row.classList.add('d-none');
+                    }
+                });
+
+                const pageInfo = document.getElementById('criticalPageInfo');
+                if (pageInfo) {
+                    const shownEnd = Math.min(end, totalRows);
+                    pageInfo.textContent = `Toplam ${totalRows} üründen ${start + 1}-${shownEnd} arası gösteriliyor`;
+                }
+
+                renderButtons(page);
+            }
+
+            function renderButtons(activePage) {
+                const nav = document.getElementById('criticalPaginationNav');
+                if (!nav) return;
+                nav.innerHTML = '';
+
+                // Önceki Butonu
+                const prevLi = document.createElement('li');
+                prevLi.className = `page-item ${activePage === 1 ? 'disabled' : ''}`;
+                prevLi.innerHTML = `<button type="button" class="page-link" aria-label="Önceki"><i class="bi bi-chevron-left"></i></button>`;
+                prevLi.onclick = () => { if (activePage > 1) showPage(activePage - 1); };
+                nav.appendChild(prevLi);
+
+                // Sayfa Numaraları
+                for (let i = 1; i <= totalPages; i++) {
+                    const li = document.createElement('li');
+                    li.className = `page-item ${i === activePage ? 'active' : ''}`;
+                    li.innerHTML = `<button type="button" class="page-link">${i}</button>`;
+                    li.onclick = () => showPage(i);
+                    nav.appendChild(li);
+                }
+
+                // Sonraki Butonu
+                const nextLi = document.createElement('li');
+                nextLi.className = `page-item ${activePage === totalPages ? 'disabled' : ''}`;
+                nextLi.innerHTML = `<button type="button" class="page-link" aria-label="Sonraki"><i class="bi bi-chevron-right"></i></button>`;
+                nextLi.onclick = () => { if (activePage < totalPages) showPage(activePage + 1); };
+                nav.appendChild(nextLi);
+            }
+
+            showPage(1);
+        }
+
+        document.addEventListener('DOMContentLoaded', initCriticalPagination);
+    </script>
+}
+

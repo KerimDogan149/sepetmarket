@@ -1,0 +1,37 @@
+{
+  "version": "1.0",
+  "defaultProvider": "cdnjs",
+  "libraries": [
+    {
+      "library": "bootstrap@5.3.3",
+      "destination": "wwwroot/lib/bootstrap/",
+      "files": [
+        "css/bootstrap.min.css",
+        "css/bootstrap.min.css.map",
+        "js/bootstrap.bundle.min.js",
+        "js/bootstrap.bundle.min.js.map"
+      ]
+    },
+    {
+      "library": "bootstrap-icons@1.11.3",
+      "destination": "wwwroot/lib/bootstrap-icons/",
+      "files": [
+        "font/bootstrap-icons.min.css",
+        "font/fonts/bootstrap-icons.woff",
+        "font/fonts/bootstrap-icons.woff2"
+      ]
+    },
+    {
+      "library": "tom-select@2.3.1",
+      "destination": "wwwroot/lib/tom-select/",
+      "files": [
+        "css/tom-select.bootstrap5.min.css",
+        "js/tom-select.complete.min.js"
+      ]
+    },
+    {
+      "library": "jsbarcode@3.11.6",
+      "destination": "wwwroot/lib/jsbarcode"
+    }
+  ]
+}

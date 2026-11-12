@@ -1,0 +1,53 @@
+@model SepetMarket.Models.Entities.Category
+@{
+    ViewData["Title"] = "Yeni Kategori Oluştur";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="card dark-panel-card">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 pt-3 pb-2 px-4 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-white">
+                    <i class="bi bi-tags-fill me-2 text-warning"></i>Yeni Kategori Oluştur
+                </h6>
+                <a asp-action="Index" class="btn-form-back">
+                    <i class="bi bi-arrow-left"></i>
+                    <span>Listeye Dön</span>
+                </a>
+            </div>
+            <div class="card-body p-4">
+                <form asp-action="Create" method="post">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label small fw-semibold text-secondary">Kategori / Reyon Adı *</label>
+                        <input asp-for="Name" class="form-control" placeholder="Örn: Unlu Mamüller" required maxlength="100" autofocus />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Description" class="form-label small fw-semibold text-secondary">Açıklama</label>
+                        <textarea asp-for="Description" class="form-control" rows="3" placeholder="Reyon içeriği hakkında kısa bilgi..." maxlength="250"></textarea>
+                    </div>
+
+                    <div class="form-check form-switch mb-4 d-flex align-items-center">
+                        <input asp-for="IsActive" class="form-check-input" />
+                        <label asp-for="IsActive" class="form-check-label text-white fw-semibold ms-2">Kategori Aktif</label>
+                    </div>
+
+                    <div class="d-flex gap-3">
+                        <a asp-action="Index" class="btn-form-cancel w-50">
+                            <i class="bi bi-x-circle"></i>
+                            <span>Vazgeç</span>
+                        </a>
+                        <button type="submit" class="btn-form-submit w-50">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <span>Kategoriyi Kaydet</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+

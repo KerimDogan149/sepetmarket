@@ -1,0 +1,236 @@
+@model SepetMarket.Models.ViewModels.PagedResult<SepetMarket.Models.Entities.Category>
+@{
+    ViewData["Title"] = "Kategoriler & Reyon Grupları";
+    var totalCategories = Model.TotalCount;
+}
+
+<div class="card dark-panel-card">
+    <div class="card-header bg-transparent border-secondary border-opacity-25 pt-3 pb-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <h6 class="fw-bold mb-0 text-white">
+                <i class="bi bi-tags-fill me-2 text-info"></i>Kayıtlı Kategoriler
+            </h6>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-action="Create" class="btn-header-add">
+                <i class="bi bi-tags-fill"></i>
+                <span>Yeni Kategori Ekle</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Filtreleme Alanı (Özel Kapsül Input & Select Tasarımı) -->
+    <div class="px-4 py-2">
+        <div class="filter-bar-card">
+            <form method="get" asp-action="Index" class="row g-3 align-items-center">
+                <div class="col-md-5 col-lg-5">
+                    <div class="pos-field-capsule">
+                        <span class="pos-field-icon">
+                            <i class="bi bi-search"></i>
+                        </span>
+                        <input type="text" name="search" value="@ViewBag.Search" class="pos-capsule-input"
+                               placeholder="Kategori adı veya açıklamada ara..." autocomplete="off" />
+                    </div>
+                </div>
+
+                <div class="col-md-4 col-lg-4">
+                    <div class="pos-field-capsule">
+                        <span class="pos-field-icon icon-purple">
+                            <i class="bi bi-sliders2"></i>
+                        </span>
+                        <select name="status" id="categoryStatusTomSelect" placeholder="Durum seçiniz..." autocomplete="off">
+                            <option value="">Tüm Durumlar (Aktif & Pasif)</option>
+                            @if (ViewBag.Status == true)
+                            {
+                                <option value="true" selected>Sadece Aktif Kategoriler</option>
+                            }
+                            else
+                            {
+                                <option value="true">Sadece Aktif Kategoriler</option>
+                            }
+                            @if (ViewBag.Status == false)
+                            {
+                                <option value="false" selected>Sadece Pasif Kategoriler</option>
+                            }
+                            else
+                            {
+                                <option value="false">Sadece Pasif Kategoriler</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                <div class="col-md-3 col-lg-3 d-flex gap-2 justify-content-md-end">
+                    <button type="submit" class="btn-filter-submit">
+                        <i class="bi bi-funnel-fill"></i>
+                        <span>Filtrele</span>
+                    </button>
+                    @if (!string.IsNullOrEmpty(ViewBag.Search as string) || ViewBag.Status != null)
+                    {
+                        <a asp-action="Index" class="btn-filter-reset" title="Filtrelemeyi Temizle">
+                            <i class="bi bi-x-circle-fill"></i>
+                            <span>Temizle</span>
+                        </a>
+                    }
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0" style="--bs-table-bg: transparent;">
+                <thead>
+                    <tr class="text-secondary small border-bottom border-secondary border-opacity-25">
+                        <th class="ps-4">Kategori Adı</th>
+                        <th>Açıklama</th>
+                        <th class="text-center">Ürün Çeşidi</th>
+                        <th class="text-center">Durum</th>
+                        <th class="text-end pe-4">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Items.Any())
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center py-5 text-secondary">
+                                <i class="bi bi-tags fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                                Aradığınız kriterlere uygun kategori bulunamadı.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var cat in Model.Items)
+                        {
+                            var productCount = cat.Products?.Count ?? 0;
+                            <tr>
+                                <td class="ps-4">
+                                    <span class="category-name-badge">@cat.Name</span>
+                                </td>
+                                <td>
+                                    <span class="category-desc-badge">@(string.IsNullOrEmpty(cat.Description) ? "Açıklama yok" : cat.Description)</span>
+                                </td>
+                                <td class="text-center">
+                                    <a asp-controller="Products" asp-action="Index" asp-route-categoryIds="@cat.Id"
+                                       class="product-count-pill" title="@cat.Name kategorisindeki ürünleri listele">
+                                        <i class="bi bi-box-seam text-info"></i>
+                                        <span>@productCount Ürün</span>
+                                    </a>
+                                </td>
+                                <td class="text-center">
+                                    @if (cat.IsActive)
+                                    {
+                                        <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50 px-2 py-1">Aktif</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary bg-opacity-25 text-secondary border border-secondary px-2 py-1">Pasif</span>
+                                    }
+                                </td>
+                                <td class="text-end pe-4">
+                                    <div class="d-inline-flex align-items-center gap-2">
+                                        <a asp-action="Edit" asp-route-id="@cat.Id" class="btn-action-edit" title="Kategoriyi Düzenle">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </a>
+                                        <button type="button" class="btn-action-delete" title="Kategoriyi Sil"
+                                                onclick="openDeleteCategoryModal(@cat.Id, '@cat.Name', @productCount)">
+                                            <i class="bi bi-trash3-fill"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Sayfalama Component (Max 10 Kayıt / Sayfa) -->
+        @await Component.InvokeAsync("Pagination", Model)
+    </div>
+</div>
+
+<!-- Kategori Silme Onay Modalı -->
+<div class="modal fade" id="deleteCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+        <div class="modal-content modal-confirm-content text-center p-4">
+            <div class="modal-confirm-icon-box">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+            </div>
+            <h5 class="modal-confirm-title">Kategoriyi Sil</h5>
+            <p class="modal-confirm-text mb-2">
+                Bu kategoriyi sistemden kalıcı olarak silmek üzeresiniz. Bu işlem geri alınamaz.
+            </p>
+            <div>
+                <span class="modal-confirm-item-preview" id="deleteCategoryNamePreview">
+                    Kategori Adı
+                </span>
+            </div>
+            <div id="deleteWarningProductCount" class="alert alert-warning py-2 small mb-3 d-none border-0" style="background: rgba(245, 158, 11, 0.15); color: #fde68a;">
+                <i class="bi bi-info-circle me-1"></i> Bu kategoriye bağlı <strong><span id="linkedProductCount">0</span> adet ürün</strong> bulunmaktadır. Bağlı ürünü olan kategoriler silinemez! Silmek istiyorsanız kategori altındaki ürünleri ilgili kategoriden çıkarınız.
+            </div>
+            <form id="deleteCategoryForm" asp-action="Delete" method="post" class="m-0">
+                <input type="hidden" name="id" id="deleteCategoryIdInput" value="" />
+                <div class="modal-confirm-footer p-0">
+                    <button type="button" class="btn-confirm-cancel" data-bs-dismiss="modal">
+                        <i class="bi bi-x-circle me-1"></i> İptal
+                    </button>
+                    <button type="submit" id="btnConfirmDeleteSubmit" class="btn-confirm-delete">
+                        <i class="bi bi-trash3-fill me-1"></i> Evet, Sil
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Durum filtresi için tekli Tom Select
+        document.addEventListener('DOMContentLoaded', function () {
+            const statusSelectEl = document.getElementById('categoryStatusTomSelect');
+            if (statusSelectEl && typeof TomSelect !== 'undefined') {
+                new TomSelect(statusSelectEl, {
+                    dropdownParent: 'body',
+                    create: false,
+                    maxItems: 1,
+                    allowEmptyOption: true,
+                    placeholder: 'Tüm Durumlar (Aktif & Pasif)',
+                    render: {
+                        option: function (data, escape) {
+                            return '<div class="option"><span>' + escape(data.text) + '</span></div>';
+                        }
+                    }
+                });
+            }
+        });
+
+        let deleteModalInstance = null;
+
+        function openDeleteCategoryModal(id, name, productCount) {
+            document.getElementById('deleteCategoryIdInput').value = id;
+            document.getElementById('deleteCategoryNamePreview').textContent = name;
+
+            const warningBox = document.getElementById('deleteWarningProductCount');
+            const submitBtn = document.getElementById('btnConfirmDeleteSubmit');
+
+            if (productCount > 0) {
+                document.getElementById('linkedProductCount').textContent = productCount;
+                warningBox.classList.remove('d-none');
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-50');
+                submitBtn.title = 'Ürünü olan kategori silinemez';
+            } else {
+                warningBox.classList.add('d-none');
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('opacity-50');
+                submitBtn.title = '';
+            }
+
+            if (!deleteModalInstance) {
+                deleteModalInstance = new bootstrap.Modal(document.getElementById('deleteCategoryModal'));
+            }
+            deleteModalInstance.show();
+        }
+    </script>
+}

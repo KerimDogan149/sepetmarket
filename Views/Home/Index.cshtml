@@ -1,0 +1,167 @@
+@using SepetMarket.Data
+@{
+    ViewData["Title"] = "Ana Menü";
+    var isAdmin = User.IsInRole(DbSeeder.RoleAdmin);
+}
+
+<div class="container" style="max-width: 1180px;">
+    <!-- 1. Satır: Ana Modüller (F1 - F4) -->
+    <div class="row g-4 mb-4">
+        <!-- F1: Hızlı Satış -->
+        <div class="col-12 col-sm-6 col-lg-3">
+            <a asp-controller="Pos" asp-action="Index" class="pos-tile tile-green" data-fkey="F1">
+                <span class="pos-tile-fkey">F1</span>
+                <div class="mt-auto">
+                    <div class="pos-tile-icon">
+                        <i class="bi bi-cart3"></i>
+                    </div>
+                    <div class="pos-tile-title">Hızlı Satış</div>
+                    <p class="pos-tile-desc">Yeni satış fişi oluşturun.</p>
+                </div>
+            </a>
+        </div>
+
+        <!-- F2: Stok Yönetimi -->
+        <div class="col-12 col-sm-6 col-lg-3">
+            <a asp-controller="Stock" asp-action="Index" class="pos-tile tile-blue @(!isAdmin ? "tile-locked" : "")" data-fkey="F2">
+                <span class="pos-tile-fkey">F2</span>
+                <div class="mt-auto">
+                    <div class="pos-tile-icon">
+                        <i class="bi bi-box-seam"></i>
+                    </div>
+                    <div class="pos-tile-title">Stok Yönetimi</div>
+                    <p class="pos-tile-desc">Stok kontrolü ve ürün yönetimi.</p>
+                </div>
+            </a>
+        </div>
+
+        <!-- F3: Raporlar (Mali Özet & Ciro) -->
+        <div class="col-12 col-sm-6 col-lg-3">
+            <a asp-controller="Finance" asp-action="Index" class="pos-tile tile-red @(!isAdmin ? "tile-locked" : "")" data-fkey="F3">
+                <span class="pos-tile-fkey">F3</span>
+                <div class="mt-auto">
+                    <div class="pos-tile-icon">
+                        <i class="bi bi-bar-chart-line"></i>
+                    </div>
+                    <div class="pos-tile-title">Raporlar</div>
+                    <p class="pos-tile-desc">Satış, kâr ve ciro raporları.</p>
+                </div>
+            </a>
+        </div>
+
+        <!-- F4: Ürün & Barkod Yönetimi -->
+        <div class="col-12 col-sm-6 col-lg-3">
+            <a asp-controller="Products" asp-action="Index" class="pos-tile tile-purple @(!isAdmin ? "tile-locked" : "")" data-fkey="F4">
+                <span class="pos-tile-fkey">F4</span>
+                <div class="mt-auto">
+                    <div class="pos-tile-icon">
+                        <i class="bi bi-upc-scan"></i>
+                    </div>
+                    <div class="pos-tile-title">Ürün Yönetimi</div>
+                    <p class="pos-tile-desc">Barkod, ürün ve stok kartları.</p>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- 2. Satır: Operasyonel Modüller (F5 - F8) -->
+    <div class="row g-4 mb-4">
+        <!-- F5: Kategoriler -->
+        <div class="col-12 col-sm-6 col-lg-3">
+            <a asp-controller="Categories" asp-action="Index" class="pos-tile tile-orange @(!isAdmin ? "tile-locked" : "")" data-fkey="F5">
+                <span class="pos-tile-fkey">F5</span>
+                <div class="mt-auto">
+                    <div class="pos-tile-icon">
+                        <i class="bi bi-tags"></i>
+                    </div>
+                    <div class="pos-tile-title">Kategoriler</div>
+                    <p class="pos-tile-desc">Reyon ve ürün grupları.</p>
+                </div>
+            </a>
+        </div>
+
+        <!-- F6: Satış Fişleri / Faturalar -->
+        <div class="col-12 col-sm-6 col-lg-3">
+            <a asp-controller="Sales" asp-action="Index" class="pos-tile tile-teal" data-fkey="F6">
+                <span class="pos-tile-fkey">F6</span>
+                <div class="mt-auto">
+                    <div class="pos-tile-icon">
+                        <i class="bi bi-receipt"></i>
+                    </div>
+                    <div class="pos-tile-title">Satış Fişleri</div>
+                    <p class="pos-tile-desc">Geçmiş fişler ve iade işlemleri.</p>
+                </div>
+            </a>
+        </div>
+
+        <!-- F7: Toplu Fiyat Güncelleme / Yeni Ürün -->
+        <div class="col-12 col-sm-6 col-lg-3">
+            <a asp-controller="Products" asp-action="Create" class="pos-tile tile-cyan @(!isAdmin ? "tile-locked" : "")" data-fkey="F7">
+                <span class="pos-tile-fkey">F7</span>
+                <div class="mt-auto">
+                    <div class="pos-tile-icon">
+                        <i class="bi bi-currency-exchange"></i>
+                    </div>
+                    <div class="pos-tile-title">Ürün & Fiyat Ekle</div>
+                    <p class="pos-tile-desc">Hızlı ürün ve alış/satış fiyatı.</p>
+                </div>
+            </a>
+        </div>
+
+        <!-- F8: Mağaza Giderleri -->
+        <div class="col-12 col-sm-6 col-lg-3">
+            <a asp-controller="Finance" asp-action="Expenses" class="pos-tile tile-pink @(!isAdmin ? "tile-locked" : "")" data-fkey="F8">
+                <span class="pos-tile-fkey">F8</span>
+                <div class="mt-auto">
+                    <div class="pos-tile-icon">
+                        <i class="bi bi-wallet2"></i>
+                    </div>
+                    <div class="pos-tile-title">Gider İşlemleri</div>
+                    <p class="pos-tile-desc">Toptancı, kira ve fatura giderleri.</p>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- 3. Satır: Alt Yardımcı Kutular -->
+    <div class="row g-4 justify-content-center">
+        <div class="col-12 col-sm-6 col-lg-4">
+            <a asp-controller="Stock" asp-action="Movements" class="pos-tile tile-indigo text-center align-items-center justify-content-center @(!isAdmin ? "tile-locked" : "")">
+                <div>
+                    <div class="pos-tile-icon mb-2">
+                        <i class="bi bi-clock-history"></i>
+                    </div>
+                    <div class="pos-tile-title fs-5">Stok Hareket Geçmişi</div>
+                    <p class="pos-tile-desc">Giriş, çıkış, zayi ve iade kayıtları</p>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-4">
+            <div class="pos-tile tile-slate text-center align-items-center justify-content-center">
+                <div>
+                    <div class="pos-tile-icon mb-2">
+                        <i class="bi bi-keyboard"></i>
+                    </div>
+                    <div class="pos-tile-title fs-5">Klavye Kısayolları Aktif</div>
+                    <p class="pos-tile-desc">Modüllere <strong>F1 - F8</strong> tuşlarıyla doğrudan geçebilirsiniz</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Klavyeden F1 - F8 tuşlarına basıldığında ilgili kutuya git
+        document.addEventListener('keydown', function (e) {
+            if (e.key && /^F[1-8]$/.test(e.key)) {
+                const targetTile = document.querySelector(`.pos-tile[data-fkey="${e.key}"]`);
+                if (targetTile && targetTile.getAttribute('href')) {
+                    e.preventDefault();
+                    window.location.href = targetTile.getAttribute('href');
+                }
+            }
+        });
+    </script>
+}

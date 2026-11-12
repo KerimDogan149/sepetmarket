@@ -1,0 +1,221 @@
+@using SepetMarket.Data
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext DbContext
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var isHomeLauncher = currentController == "Home" && currentAction == "Index";
+    var isDashboard = currentController == "Home" && currentAction == "Dashboard";
+    var isAdmin = User.IsInRole(DbSeeder.RoleAdmin);
+
+    int criticalStockCount = 0;
+    if (isAdmin)
+    {
+        criticalStockCount = await DbContext.Products
+            .AsNoTracking()
+            .CountAsync(p => p.IsActive && p.StockQuantity <= p.CriticalStockLevel);
+    }
+}
+<!DOCTYPE html>
+<html lang="tr" data-bs-theme="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - SepetMarket POS & Stok</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/lib/tom-select/css/tom-select.bootstrap5.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body>
+    <div class="app-wrapper">
+        <!-- Sol Menü (Sidebar) -->
+        <aside class="app-sidebar" id="appSidebar">
+            <a class="sidebar-brand" asp-controller="Home" asp-action="Index">
+                <div class="sidebar-brand-icon">
+                    <i class="bi bi-basket2-fill"></i>
+                </div>
+                <div>
+                    <div class="fw-bold lh-1">SepetMarket</div>
+                    <small class="text-secondary" style="font-size: 0.72rem;">POS & Stok Yönetimi</small>
+                </div>
+            </a>
+
+            <nav class="sidebar-nav">
+                <div class="mb-3">
+                    <a class="sidebar-link sidebar-pos-btn" asp-controller="Pos" asp-action="Index">
+                        <i class="bi bi-upc-scan"></i>
+                        <span>Hızlı Satış (POS Kasa)</span>
+                    </a>
+                </div>
+
+                <div class="sidebar-section-title">Genel İşlemler</div>
+                <a class="sidebar-link @(isHomeLauncher ? "active" : "")"
+                   asp-controller="Home" asp-action="Index">
+                    <i class="bi bi-grid-1x2-fill"></i>
+                    <span>Ana Menü</span>
+                </a>
+                <a class="sidebar-link @(isDashboard ? "active" : "")"
+                   asp-controller="Home" asp-action="Dashboard">
+                    <i class="bi bi-speedometer2"></i>
+                    <span>Özet Panel</span>
+                </a>
+                <a class="sidebar-link @(currentController == "Sales" ? "active" : "")"
+                   asp-controller="Sales" asp-action="Index">
+                    <i class="bi bi-receipt-cutoff"></i>
+                    <span>Satış Fişleri & İade</span>
+                </a>
+
+                @if (isAdmin)
+                {
+                    <div class="sidebar-section-title mt-2">Stok & Ürün Yönetimi</div>
+                    <a class="sidebar-link @(currentController == "Products" ? "active" : "")"
+                       asp-controller="Products" asp-action="Index">
+                        <i class="bi bi-box-seam-fill"></i>
+                        <span>Ürün Listesi & Fiyatlar</span>
+                    </a>
+                    <a class="sidebar-link @(currentController == "Categories" ? "active" : "")"
+                       asp-controller="Categories" asp-action="Index">
+                        <i class="bi bi-tags-fill"></i>
+                        <span>Kategoriler</span>
+                    </a>
+                    <a class="sidebar-link @(currentController == "Stock" ? "active" : "") d-flex align-items-center justify-content-between"
+                       asp-controller="Stock" asp-action="Index">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-arrow-left-right"></i>
+                            <span>Stok Yönetimi</span>
+                        </div>
+                        @if (criticalStockCount > 0)
+                        {
+                            <span class="nav-critical-badge ms-auto" title="@criticalStockCount ürün kritik stok sınırında!">
+                                <span class="nav-pulse-dot"></span>
+                                <span>@criticalStockCount</span>
+                            </span>
+                        }
+                    </a>
+
+                    <div class="sidebar-section-title mt-2">Finans & Yönetim</div>
+                    <a class="sidebar-link @(currentController == "Finance" && currentAction == "Index" ? "active" : "")"
+                       asp-controller="Finance" asp-action="Index">
+                        <i class="bi bi-graph-up-arrow"></i>
+                        <span>Mali Raporlar</span>
+                    </a>
+                    <a class="sidebar-link @(currentController == "Finance" && currentAction == "Expenses" ? "active" : "")"
+                       asp-controller="Finance" asp-action="Expenses">
+                        <i class="bi bi-wallet2"></i>
+                        <span>Gider İşlemleri</span>
+                    </a>
+                }
+            </nav>
+
+            <!-- Sol Alt: Mağaza Rozeti, Eşit Uzunlukta Mail & Rol ve Modern Çıkış Butonu -->
+            <div class="sidebar-footer">
+                <div class="store-highlight-badge">
+                    <span class="d-flex align-items-center gap-2">
+                        <i class="bi bi-shop-window fs-6"></i>
+                        <span>MERKEZ MAĞAZA #1</span>
+                    </span>
+                    <span class="store-highlight-dot" title="Aktif Mağaza"></span>
+                </div>
+
+                <div class="user-info-box">
+                    <div class="user-email-bar" title="@User.Identity?.Name">
+                        <i class="bi bi-person-circle me-1 text-secondary"></i>@User.Identity?.Name
+                    </div>
+                    @if (isAdmin)
+                    {
+                        <span class="user-role-bar user-role-admin">
+                            <i class="bi bi-shield-check me-1"></i>Yönetici (Admin)
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="user-role-bar user-role-cashier">
+                            <i class="bi bi-pc-display-horizontal me-1"></i>Kasiyer
+                        </span>
+                    }
+                </div>
+
+                <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                    <button type="submit" class="btn-logout-modern">
+                        <i class="bi bi-power fs-6"></i>
+                        <span>Güvenli Çıkış Yap</span>
+                    </button>
+                </form>
+            </div>
+        </aside>
+
+        <!-- Ana İçerik Alanı -->
+        <div class="app-main @(isHomeLauncher ? "home-launcher-main" : "")">
+            <header class="app-topbar">
+                <div class="d-flex align-items-center gap-3">
+                    <button class="btn btn-sm btn-outline-light d-lg-none" type="button"
+                            onclick="document.getElementById('appSidebar').classList.toggle('show')">
+                        <i class="bi bi-list fs-5"></i>
+                    </button>
+                    <h5 class="mb-0 fw-bold">@ViewData["Title"]</h5>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <a asp-controller="Home" asp-action="Dashboard"
+                       class="topbar-action-btn topbar-btn-summary @(isDashboard ? "active" : "")">
+                        <i class="bi bi-speedometer2"></i>
+                        <span>Özet Panel</span>
+                    </a>
+                    <a asp-controller="Pos" asp-action="Index"
+                       class="topbar-action-btn topbar-btn-pos">
+                        <i class="bi bi-upc-scan"></i>
+                        <span>Kasa Ekranı</span>
+                        <span class="topbar-kbd">F1</span>
+                    </a>
+                </div>
+            </header>
+
+            <main class="app-content">
+                <div class="w-100">
+                    @if (TempData["Success"] != null)
+                    {
+                        <div class="app-alert app-alert-success alert alert-dismissible fade show" role="alert">
+                            <div class="app-alert-content">
+                                <div class="app-alert-icon">
+                                    <i class="bi bi-check2-circle"></i>
+                                </div>
+                                <div>
+                                    <strong class="d-block text-white" style="font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em;">İşlem Başarılı</strong>
+                                    <span>@TempData["Success"]</span>
+                                </div>
+                            </div>
+                            <button type="button" class="app-alert-close" data-bs-dismiss="alert" aria-label="Kapat">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+                    }
+                    @if (TempData["Error"] != null)
+                    {
+                        <div class="app-alert app-alert-error alert alert-dismissible fade show" role="alert">
+                            <div class="app-alert-content">
+                                <div class="app-alert-icon">
+                                    <i class="bi bi-exclamation-triangle-fill"></i>
+                                </div>
+                                <div>
+                                    <strong class="d-block text-white" style="font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em;">Hata Oluştu</strong>
+                                    <span>@TempData["Error"]</span>
+                                </div>
+                            </div>
+                            <button type="button" class="app-alert-close" data-bs-dismiss="alert" aria-label="Kapat">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+                    }
+
+                    @RenderBody()
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/tom-select/js/tom-select.complete.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

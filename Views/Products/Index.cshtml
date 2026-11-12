@@ -1,0 +1,404 @@
+@model SepetMarket.Models.ViewModels.PagedResult<SepetMarket.Models.Entities.Product>
+@{
+    ViewData["Title"] = "Ürün Listesi & Fiyat Yönetimi";
+    decimal totalCost = ViewBag.TotalInventoryCost ?? 0m;
+    decimal totalRetail = ViewBag.TotalInventoryRetail ?? 0m;
+    int criticalCount = ViewBag.CriticalCount ?? 0;
+    var allCategories = ViewBag.AllCategories as List<SepetMarket.Models.Entities.Category> ?? new List<SepetMarket.Models.Entities.Category>();
+    var selectedCategoryIds = ViewBag.SelectedCategoryIds as List<int> ?? new List<int>();
+}
+
+<!-- Üst Özet Kartları -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Listelenen Ürün</div>
+                    <h4 class="fw-bold mb-0 text-white">@Model.TotalCount Çeşit</h4>
+                    <small class="text-secondary">Barkodlu stok kartı</small>
+                </div>
+                <div class="stat-icon bg-primary bg-opacity-25 text-primary">
+                    <i class="bi bi-upc-scan"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Depo Alış Maliyeti</div>
+                    <h4 class="fw-bold mb-0 text-warning">@totalCost.ToString("N2") ₺</h4>
+                    <small class="text-secondary">Mevcut stoğun alış değeri</small>
+                </div>
+                <div class="stat-icon bg-warning bg-opacity-25 text-warning">
+                    <i class="bi bi-box-seam"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Depo Satış Değeri</div>
+                    <h4 class="fw-bold mb-0 text-success">@totalRetail.ToString("N2") ₺</h4>
+                    <small class="text-secondary">Beklenen brüt kâr: @((totalRetail - totalCost).ToString("N2")) ₺</small>
+                </div>
+                <div class="stat-icon bg-success bg-opacity-25 text-success">
+                    <i class="bi bi-cash-coin"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Kritik Stoktaki Ürün</div>
+                    <h4 class="fw-bold mb-0 @(criticalCount > 0 ? "text-danger" : "text-success")">@criticalCount Ürün</h4>
+                    <small class="text-secondary">Sipariş verilmesi gereken</small>
+                </div>
+                <div class="stat-icon bg-danger bg-opacity-25 text-danger">
+                    <i class="bi bi-exclamation-triangle"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Ürünler Başlık ve Yeni Ekle Barı (Görseldeki Tasarım) -->
+<div class="card dark-panel-card mb-4">
+    <div class="card-body py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <h6 class="fw-bold mb-0 text-white">
+                <i class="bi bi-box-seam me-2 text-info"></i>Kayıtlı Ürünler
+            </h6>
+        </div>
+        <div>
+            <a asp-action="Create" class="btn-header-add">
+                <i class="bi bi-box-seam"></i>
+                <span>Yeni Ürün Ekle</span>
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Filtreleme Alanı (Yalnızca Filtrele Butonuna Basıldığında Çalışır) -->
+<div class="card dark-panel-card mb-4" style="position: relative; z-index: 50;">
+    <div class="card-body p-3">
+        <form method="get" asp-action="Index" id="productFilterForm" class="row g-3 align-items-center">
+            <!-- Arama Kutusu -->
+            <div class="col-md-5 col-lg-4">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text" name="search" id="liveSearchInput" value="@ViewBag.Search" class="pos-capsule-input"
+                           placeholder="Barkod veya ürün adı yazın..." autocomplete="off" />
+                </div>
+            </div>
+
+            <!-- Çoklu Kategori Seçimi (Tom Select ile Yazarak Arama & Çoklu Etiket Seçimi) -->
+            <div class="col-md-4 col-lg-3 position-relative">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon icon-purple">
+                        <i class="bi bi-tags"></i>
+                    </span>
+                    <select id="categoryTomSelect" name="categoryIds" multiple placeholder="Kategori seçin veya arayın..." autocomplete="off">
+                        @foreach (var cat in allCategories)
+                        {
+                            if (selectedCategoryIds.Contains(cat.Id))
+                            {
+                                <option value="@cat.Id" selected>@cat.Name</option>
+                            }
+                            else
+                            {
+                                <option value="@cat.Id">@cat.Name</option>
+                            }
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <!-- Durum Seçimi (Tom Select Tekli: Tüm Durumlar / Sadece Aktifler / Sadece Pasifler) -->
+            <div class="col-md-3 col-lg-2">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon icon-purple">
+                        <i class="bi bi-sliders2"></i>
+                    </span>
+                    <select id="productStatusTomSelect" name="status" placeholder="Durum seçiniz..." autocomplete="off">
+                        <option value="">Tüm Durumlar</option>
+                        @if (ViewBag.Status == true)
+                        {
+                            <option value="true" selected>Sadece Aktifler</option>
+                        }
+                        else
+                        {
+                            <option value="true">Sadece Aktifler</option>
+                        }
+                        @if (ViewBag.Status == false)
+                        {
+                            <option value="false" selected>Sadece Pasifler</option>
+                        }
+                        else
+                        {
+                            <option value="false">Sadece Pasifler</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <!-- Sadece Kritik Stok Switch -->
+            <div class="col-md-3 col-lg-2">
+                <div class="form-check form-switch d-flex align-items-center ps-0">
+                    <input class="form-check-input ms-0 me-2" type="checkbox" name="onlyCritical" value="true" id="onlyCriticalCheck"
+                           @(ViewBag.OnlyCritical == true ? "checked" : "") />
+                    <label class="form-check-label small text-warning fw-semibold" for="onlyCriticalCheck">
+                        Sadece Kritik Stok
+                    </label>
+                </div>
+            </div>
+
+            <!-- Filtrele & Temizle Butonları -->
+            <div class="col-md-12 col-lg-auto ms-lg-auto d-flex justify-content-lg-end gap-2">
+                <button type="submit" class="btn-filter-submit">
+                    <i class="bi bi-funnel-fill"></i>
+                    <span>Filtrele</span>
+                </button>
+                @if (!string.IsNullOrEmpty(ViewBag.Search as string) || selectedCategoryIds.Any() || ViewBag.Status != null || ViewBag.OnlyCritical == true)
+                {
+                    <a asp-action="Index" class="btn-filter-reset" title="Filtreyi Temizle">
+                        <i class="bi bi-x-circle-fill"></i>
+                        <span>Temizle</span>
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Ürün Tablosu -->
+<div class="card dark-panel-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0" style="--bs-table-bg: transparent;">
+                <thead>
+                    <tr class="text-secondary small border-bottom border-secondary border-opacity-25">
+                        <th class="ps-4">Barkod</th>
+                        <th>Ürün Adı</th>
+                        <th>Kategori</th>
+                        <th class="text-end">Alış Fiyatı</th>
+                        <th class="text-end">Satış Fiyatı</th>
+                        <th class="text-center">Birim Kâr</th>
+                        <th class="text-center">KDV</th>
+                        <th class="text-center">Mevcut Stok</th>
+                        <th class="text-center">Durum</th>
+                        <th class="text-end pe-4">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Items.Any())
+                    {
+                        <tr>
+                            <td colspan="10" class="text-center py-5 text-secondary">
+                                <i class="bi bi-box-seam fs-1 d-block mb-2"></i>
+                                Aradığınız kriterlere uygun ürün bulunamadı.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var item in Model.Items)
+                        {
+                            var unitProfit = item.SalePrice - item.PurchasePrice;
+                            var marginPercent = item.PurchasePrice > 0
+                                ? (unitProfit / item.PurchasePrice) * 100
+                                : 100;
+                            var isCritical = item.StockQuantity <= item.CriticalStockLevel;
+
+                            <tr class="@(!item.IsActive ? "opacity-50" : "")">
+                                <td class="ps-4 font-monospace text-info fw-semibold">@item.Barcode</td>
+                                <td>
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="fw-bold text-white text-decoration-none hover-info" title="Ürün Detay Kartını Aç">
+                                        @item.Name
+                                    </a>
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary bg-opacity-25 text-light border border-secondary border-opacity-50">
+                                        @item.Category?.Name
+                                    </span>
+                                </td>
+                                <td class="text-end text-secondary">@item.PurchasePrice.ToString("N2") ₺</td>
+                                <td class="text-end fw-bold text-success fs-6">@item.SalePrice.ToString("N2") ₺</td>
+                                <td class="text-center">
+                                    <span class="badge @(unitProfit >= 0 ? "bg-success" : "bg-danger") bg-opacity-25 @(unitProfit >= 0 ? "text-success" : "text-danger")">
+                                        +@unitProfit.ToString("N2") ₺ (%@marginPercent.ToString("N0"))
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="tax-rate-pill">%@item.TaxRate</span>
+                                </td>
+                                <td class="text-center">
+                                    @if (isCritical)
+                                    {
+                                        <span class="badge bg-danger px-2 py-1" title="Kritik Stok Sınırı: @item.CriticalStockLevel">
+                                            <i class="bi bi-exclamation-circle me-1"></i>@item.StockQuantity @item.Unit
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50 px-2 py-1">
+                                            @item.StockQuantity @item.Unit
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    @if (item.IsActive)
+                                    {
+                                        <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50 px-2 py-1">
+                                            <i class="bi bi-check-circle-fill me-1"></i>Aktif
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary bg-opacity-25 text-secondary border border-secondary border-opacity-50 px-2 py-1">
+                                            <i class="bi bi-dash-circle me-1"></i>Pasif
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-end pe-4">
+                                    <div class="d-inline-flex align-items-center gap-2">
+                                        <a asp-action="Details" asp-route-id="@item.Id"
+                                           class="btn-action-details" title="Ürün Detay Kartı">
+                                            <i class="bi bi-info-circle"></i>
+                                        </a>
+                                        <a asp-controller="Stock" asp-action="Index" asp-route-productId="@item.Id"
+                                           class="btn-action-stock" title="Hızlı Stok Giriş/Çıkış">
+                                            <i class="bi bi-box-arrow-in-down"></i>
+                                        </a>
+                                        <a asp-action="Edit" asp-route-id="@item.Id"
+                                           class="btn-action-edit" title="Düzenle & Fiyat Güncelle">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </a>
+                                        <form asp-action="ToggleActive" asp-route-id="@item.Id" method="post" class="d-inline m-0">
+                                            @if (item.IsActive)
+                                            {
+                                                <button type="submit" class="btn-action-toggle toggle-active"
+                                                        title="Ürün Aktif (Satışta) - Pasife Almak İçin Tıklayın">
+                                                    <i class="bi bi-toggle-on"></i>
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                @if (item.StockQuantity <= 0)
+                                                {
+                                                    <button type="button" class="btn-action-toggle toggle-zero-stock"
+                                                            onclick="notifyZeroStock('@item.Name')"
+                                                            title="Mevcut Stok 0: Ürün aktifleştirilemez! Önce stok girişi yapınız.">
+                                                        <i class="bi bi-toggle-off"></i>
+                                                    </button>
+                                                }
+                                                else
+                                                {
+                                                    <button type="submit" class="btn-action-toggle toggle-passive"
+                                                            title="Ürün Pasif (Satışa Kapalı) - Satışa Açmak İçin Tıklayın">
+                                                        <i class="bi bi-toggle-off"></i>
+                                                    </button>
+                                                }
+                                            }
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Sayfalama Component (Max 10 Kayıt / Sayfa) -->
+        @await Component.InvokeAsync("Pagination", Model)
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // Çoklu Kategori Seçimi için Tom Select
+            const catSelectEl = document.getElementById('categoryTomSelect');
+            if (catSelectEl && typeof TomSelect !== 'undefined') {
+                new TomSelect(catSelectEl, {
+                    plugins: ['remove_button'],
+                    dropdownParent: 'body',
+                    create: false,
+                    maxOptions: null,
+                    placeholder: 'Kategori seçin veya arayın...',
+                    render: {
+                        item: function (data, escape) {
+                            return '<div class="item">' + escape(data.text) + '</div>';
+                        },
+                        option: function (data, escape) {
+                            return '<div class="option"><span>' + escape(data.text) + '</span></div>';
+                        },
+                        no_results: function (data, escape) {
+                            return '<div class="no-results">"' + escape(data.input) + '" için kategori bulunamadı</div>';
+                        }
+                    },
+                    onItemAdd: function () {
+                        // Seçim yapıldıktan sonra arama kutucuğundaki yazıyı temizle
+                        this.setTextboxValue('');
+                        this.refreshOptions(false);
+                    }
+                });
+            }
+
+            // Ürün Durum Filtresi için Tom Select (Tekli Seçim)
+            const statusSelectEl = document.getElementById('productStatusTomSelect');
+            if (statusSelectEl && typeof TomSelect !== 'undefined') {
+                new TomSelect(statusSelectEl, {
+                    dropdownParent: 'body',
+                    create: false,
+                    maxItems: 1,
+                    allowEmptyOption: true,
+                    placeholder: 'Tüm Durumlar',
+                    render: {
+                        option: function (data, escape) {
+                            return '<div class="option"><span>' + escape(data.text) + '</span></div>';
+                        }
+                    }
+                });
+            }
+        });
+
+        function notifyZeroStock(productName) {
+            const toastEl = document.getElementById('zeroStockToast');
+            const toastBody = document.getElementById('zeroStockToastBody');
+            if (toastEl && toastBody) {
+                toastBody.innerHTML = `<strong>${productName}</strong> ürününün mevcut stoğu <strong>0</strong> olduğu için satışa açılamaz (aktif yapılamaz)!<br><small class="text-white-50">Lütfen önce Stok Yönetimi ekranından mal alımı / stok girişi yapınız.</small>`;
+                const toast = new bootstrap.Toast(toastEl, { delay: 6000 });
+                toast.show();
+            } else {
+                alert(`'${productName}' ürününün mevcut stoğu 0 olduğu için aktif yapılamaz! Lütfen önce Stok Yönetimi ekranından mal alımı / stok girişi yapınız.`);
+            }
+        }
+    </script>
+
+    <!-- Sıfır Stok Aktiflik Engeli Toast Bildirimi -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;">
+        <div id="zeroStockToast" class="toast align-items-center text-bg-dark border border-danger shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex p-2">
+                <div class="toast-body d-flex align-items-start gap-2">
+                    <i class="bi bi-exclamation-octagon-fill text-danger fs-4 flex-shrink-0"></i>
+                    <div id="zeroStockToastBody" class="small text-white"></div>
+                </div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Kapat"></button>
+            </div>
+        </div>
+    </div>
+}
+

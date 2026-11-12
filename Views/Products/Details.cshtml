@@ -1,0 +1,543 @@
+@model SepetMarket.Models.Entities.Product
+@{
+    ViewData["Title"] = $"Ürün Detayı: {Model.Name}";
+    var profit = Model.SalePrice - Model.PurchasePrice;
+    var marginPercent = Model.PurchasePrice > 0 ? (profit / Model.PurchasePrice) * 100 : 100;
+    var isCritical = Model.StockQuantity <= Model.CriticalStockLevel;
+    var inventoryRetailTotal = Model.StockQuantity * Model.SalePrice;
+    var inventoryCostTotal = Model.StockQuantity * Model.PurchasePrice;
+    int totalSold = ViewBag.TotalSoldQuantity ?? 0;
+    decimal totalRevenue = ViewBag.TotalSoldRevenue ?? 0m;
+    int totalReceipts = ViewBag.TotalReceipts ?? 0;
+
+    var fromSource = (ViewBag.From as string) ?? Context.Request.Query["from"].ToString();
+    var returnUrl = (ViewBag.ReturnUrl as string) ?? Context.Request.Query["returnUrl"].ToString();
+    bool isFromStock = string.Equals(fromSource, "stock", StringComparison.OrdinalIgnoreCase) || 
+                       (!string.IsNullOrEmpty(returnUrl) && returnUrl.Contains("/Stock", StringComparison.OrdinalIgnoreCase));
+}
+
+<div class="row g-4 mb-4">
+    <!-- Üst Başlık & Eylemler -->
+    <div class="col-12">
+        <div class="card dark-panel-card">
+            <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="stat-icon bg-primary bg-opacity-25 text-primary fs-3 p-3 rounded-4">
+                        <i class="bi bi-box-seam-fill"></i>
+                    </div>
+                    <div>
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <h4 class="fw-bold text-white mb-0">@Model.Name</h4>
+                            @if (Model.IsActive)
+                            {
+                                <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50 px-2 py-1">
+                                    <i class="bi bi-check-circle me-1"></i>Satışta (Aktif)
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary bg-opacity-25 text-secondary border border-secondary border-opacity-50 px-2 py-1">
+                                    <i class="bi bi-pause-circle me-1"></i>Pasif
+                                </span>
+                            }
+                        </div>
+                        <div class="d-flex align-items-center gap-3 text-secondary small">
+                            <span><i class="bi bi-tag-fill me-1 text-info"></i>@(Model.Category?.Name ?? "Kategorisiz")</span>
+                            <span>•</span>
+                            <span class="font-monospace"><i class="bi bi-upc-scan me-1 text-info"></i>@Model.Barcode</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    @if (isFromStock)
+                    {
+                        <a asp-controller="Stock" asp-action="Index" class="btn-form-back" title="Stok Yönetimine Dön">
+                            <i class="bi bi-arrow-left"></i>
+                            <span>Stok Yönetimine Dön</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-action="Index" class="btn-form-back" title="Ürün Listesine Dön">
+                            <i class="bi bi-arrow-left"></i>
+                            <span>Listeye Dön</span>
+                        </a>
+                    }
+                    <a asp-controller="Stock" asp-action="Index" asp-route-productId="@Model.Id" class="btn-header-stock">
+                        <i class="bi bi-arrow-left-right"></i>
+                        <span>Stok Giriş / Çıkış</span>
+                    </a>
+                    <a asp-action="Edit" asp-route-id="@Model.Id" asp-route-from="@(isFromStock ? "stock" : null)" class="btn-header-edit">
+                        <i class="bi bi-pencil-square"></i>
+                        <span>Düzenle</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4'lü Özet Göstergeler (KPI) -->
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Mevcut Stok Durumu</div>
+                    <h3 class="fw-bold mb-0 @(isCritical ? "text-danger" : "text-white")">
+                        @Model.StockQuantity <span class="fs-6 fw-normal text-secondary">@Model.Unit</span>
+                    </h3>
+                    <small class="text-secondary">
+                        Kritik Uyarı Eşiği: <strong class="text-info">@Model.CriticalStockLevel @Model.Unit</strong>
+                    </small>
+                </div>
+                <div class="stat-icon @(isCritical ? "bg-danger bg-opacity-25 text-danger" : "bg-success bg-opacity-25 text-success")">
+                    <i class="bi @(isCritical ? "bi-exclamation-triangle-fill" : "bi-boxes")"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Ortalama Alış Maliyeti</div>
+                    <h3 class="fw-bold mb-0 text-warning">@Model.PurchasePrice.ToString("N2") ₺</h3>
+                    <small class="text-secondary">Ağırlıklı ortalama birim maliyet</small>
+                </div>
+                <div class="stat-icon bg-warning bg-opacity-25 text-warning">
+                    <i class="bi bi-wallet2"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Perakende Satış Fiyatı</div>
+                    <h3 class="fw-bold mb-0 text-success">@Model.SalePrice.ToString("N2") ₺</h3>
+                    <small class="text-secondary">
+                        Birim Kâr: <strong class="text-success">+@profit.ToString("N2") ₺ (%@marginPercent.ToString("N0"))</strong>
+                    </small>
+                </div>
+                <div class="stat-icon bg-success bg-opacity-25 text-success">
+                    <i class="bi bi-tag-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Mevcut Depo Satış Değeri</div>
+                    <h3 class="fw-bold mb-0 text-info">@inventoryRetailTotal.ToString("N2") ₺</h3>
+                    <small class="text-secondary">
+                        Beklenen Kâr: <strong class="text-info">@((inventoryRetailTotal - inventoryCostTotal).ToString("N2")) ₺</strong>
+                    </small>
+                </div>
+                <div class="stat-icon bg-info bg-opacity-25 text-info">
+                    <i class="bi bi-cash-stack"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sol Sütun: Barkod & Ürün Detayları -->
+    <div class="col-lg-5">
+        <div class="card dark-panel-card h-100">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 pt-3 pb-2 px-4">
+                <h6 class="fw-bold mb-0 text-white">
+                    <i class="bi bi-upc-scan me-2 text-info"></i>Barkod & Kimlik Bilgileri
+                </h6>
+            </div>
+            <div class="card-body p-4">
+                <!-- Barkod Görsel Kapsülü -->
+                <div class="p-3 rounded-3 bg-dark bg-opacity-50 border border-secondary border-opacity-25 text-center mb-4">
+                    <div class="text-secondary small mb-2">Barkod Numarası</div>
+                    <div class="d-flex align-items-center justify-content-center gap-2 mb-3">
+                        <span id="barcodeText" class="font-monospace fs-4 fw-bold text-white letter-spacing-1">@Model.Barcode</span>
+                        <button type="button" class="btn btn-sm btn-outline-info py-0 px-2" onclick="copyBarcode()" title="Barkodu Kopyala">
+                            <i id="copyIcon" class="bi bi-clipboard"></i>
+                            <span id="copyText" class="small">Kopyala</span>
+                        </button>
+                    </div>
+
+                    <!-- Gerçek ve Okutulabilir Vektörel Barkod (SVG) -->
+                    <div class="d-flex flex-column align-items-center justify-content-center">
+                        <div class="p-2 bg-white rounded-3 shadow-sm d-inline-block">
+                            <svg id="barcodeSvg" style="max-width: 100%; height: 56px; display: block;"></svg>
+                        </div>
+                        <small class="text-secondary mt-2" style="font-size: 0.73rem;">
+                            <i class="bi bi-qr-code-scan text-success me-1"></i>Gerçek & optik okuyucularla taranabilir barkod
+                        </small>
+                    </div>
+                </div>
+
+                <!-- Detay Tablosu -->
+                <ul class="list-group list-group-flush bg-transparent">
+                    <li class="list-group-item bg-transparent text-light border-secondary border-opacity-25 d-flex justify-content-between align-items-center px-0 py-2">
+                        <span class="text-secondary small">Reyon / Kategori:</span>
+                        <span class="badge bg-secondary bg-opacity-25 text-white border border-secondary border-opacity-50">
+                            @(Model.Category?.Name ?? "Belirtilmemiş")
+                        </span>
+                    </li>
+                    <li class="list-group-item bg-transparent text-light border-secondary border-opacity-25 d-flex justify-content-between align-items-center px-0 py-2">
+                        <span class="text-secondary small">Ürün Birimi:</span>
+                        <span class="fw-semibold">@Model.Unit</span>
+                    </li>
+                    <li class="list-group-item bg-transparent text-light border-secondary border-opacity-25 d-flex justify-content-between align-items-center px-0 py-2">
+                        <span class="text-secondary small">KDV Oranı:</span>
+                        <span class="tax-rate-pill">%@Model.TaxRate</span>
+                    </li>
+                    <li class="list-group-item bg-transparent text-light border-secondary border-opacity-25 d-flex justify-content-between align-items-center px-0 py-2">
+                        <span class="text-secondary small">KDV Hariç Satış Fiyatı:</span>
+                        <span class="text-secondary">
+                            @((Model.SalePrice / (1 + (Model.TaxRate / 100m))).ToString("N2")) ₺
+                        </span>
+                    </li>
+                    <li class="list-group-item bg-transparent text-light border-secondary border-opacity-25 d-flex justify-content-between align-items-center px-0 py-2">
+                        <span class="text-secondary small">Kayıt Tarihi:</span>
+                        <span class="text-secondary small">@Model.CreatedAt.ToString("dd.MM.yyyy HH:mm")</span>
+                    </li>
+                    <li class="list-group-item bg-transparent text-light border-secondary border-opacity-25 d-flex justify-content-between align-items-center px-0 py-2">
+                        <span class="text-secondary small">Son Güncelleme:</span>
+                        <span class="text-secondary small">@(Model.UpdatedAt?.ToString("dd.MM.yyyy HH:mm") ?? "-")</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sağ Sütun: Satış & Ciro Performansı (Filtrelenebilir) -->
+    <div class="col-lg-7">
+        <div class="card dark-panel-card h-100">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 pt-3 pb-2 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h6 class="fw-bold mb-0 text-white">
+                        <i class="bi bi-graph-up-arrow me-2 text-success"></i>Kasa Satış & Ciro Performansı
+                    </h6>
+                    <small class="text-secondary" style="font-size: 0.78rem;">Bu ürünün kasadan yapılan gerçek satış verileri</small>
+                </div>
+                <span id="statFilterBadge" class="badge bg-primary bg-opacity-20 text-info border border-info border-opacity-40 px-2 py-1 small">
+                    <i class="bi bi-funnel me-1"></i><span id="statFilterText">Tüm Zamanlar</span>
+                </span>
+            </div>
+
+            <div class="card-body p-4 d-flex flex-column justify-content-between">
+                <!-- Filtreleme Çubuğu: Gün & Ay Filtreleri -->
+                <div class="sales-filter-bar p-2 px-3 rounded-3 mb-4 bg-dark bg-opacity-60 border border-secondary border-opacity-25 d-flex flex-wrap align-items-center justify-content-between gap-3">
+                    <!-- Hızlı Dönem Butonları -->
+                    <div class="btn-group btn-group-sm sales-period-group" role="group">
+                        <button type="button" class="btn btn-outline-info active" data-period="all">
+                            <i class="bi bi-infinity me-1"></i>Tüm Zamanlar
+                        </button>
+                        <button type="button" class="btn btn-outline-info" data-period="month">
+                            <i class="bi bi-calendar-month me-1"></i>Bu Ay
+                        </button>
+                        <button type="button" class="btn btn-outline-info" data-period="today">
+                            <i class="bi bi-calendar-event me-1"></i>Bugün
+                        </button>
+                    </div>
+
+                    <!-- Özel Gün / Ay Seçimi -->
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <div class="d-flex align-items-center gap-1">
+                            <span class="text-secondary small me-1"><i class="bi bi-calendar2-date text-warning"></i> Gün:</span>
+                            <input type="date" id="filterDayInput" class="form-control form-control-sm bg-dark text-white border-secondary border-opacity-50" style="width: 140px;" title="Belirli Bir Gün Seçin">
+                        </div>
+                        <div class="d-flex align-items-center gap-1">
+                            <span class="text-secondary small me-1"><i class="bi bi-calendar3 text-info"></i> Ay:</span>
+                            <input type="month" id="filterMonthInput" class="form-control form-control-sm bg-dark text-white border-secondary border-opacity-50" style="width: 135px;" title="Belirli Bir Ay Seçin">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2 Büyük Ana KPI Kartı: Toplam Satılan Adet & Toplam Oluşan Ciro -->
+                <div class="row g-3 mb-4" id="salesStatsContainer" style="transition: opacity 0.2s ease;">
+                    <!-- Toplam Satılan Adet -->
+                    <div class="col-sm-6">
+                        <div class="sales-kpi-card sales-qty-card h-100 p-3 p-md-4 rounded-4">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-secondary small fw-semibold text-uppercase letter-spacing-1">Toplam Satılan Adet</span>
+                                <div class="sales-kpi-icon icon-qty">
+                                    <i class="bi bi-bag-check-fill"></i>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-1">
+                                <h2 class="fw-bold text-white mb-0 sales-kpi-val" id="statQuantityVal">@totalSold</h2>
+                                <span class="text-info fw-bold fs-5">@Model.Unit</span>
+                            </div>
+                            <small class="text-secondary d-block" id="statQuantityDesc">Kasada okutulan toplam ürün adedi</small>
+                        </div>
+                    </div>
+
+                    <!-- Toplam Oluşan Ciro -->
+                    <div class="col-sm-6">
+                        <div class="sales-kpi-card sales-rev-card h-100 p-3 p-md-4 rounded-4">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="text-secondary small fw-semibold text-uppercase letter-spacing-1">Toplam Oluşan Ciro</span>
+                                <div class="sales-kpi-icon icon-rev">
+                                    <i class="bi bi-cash-stack"></i>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-1">
+                                <h2 class="fw-bold text-success mb-0 sales-kpi-val" id="statRevenueVal">@totalRevenue.ToString("N2")</h2>
+                                <span class="text-success fw-bold fs-5">₺</span>
+                            </div>
+                            <small class="text-secondary d-block" id="statRevenueDesc">Elde edilen toplam brüt satış hasılatı</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filtreleme Bilgilendirme Kartı -->
+                <div class="p-3 rounded-3 bg-dark bg-opacity-50 border border-secondary border-opacity-25 text-secondary small">
+                    <div class="d-flex align-items-center gap-2 mb-2 text-info fw-semibold">
+                        <i class="bi bi-info-circle-fill fs-6"></i>
+                        <span>Filtreleme Nasıl Kullanılır?</span>
+                    </div>
+                    <ul class="list-unstyled mb-0 d-flex flex-column gap-1" style="font-size: 0.79rem; line-height: 1.45;">
+                        <li class="d-flex align-items-start gap-2">
+                            <i class="bi bi-calendar2-date text-warning mt-1"></i>
+                            <span><strong class="text-light">Gün Seçimi:</strong> Belirli bir tarihteki (örneğin sadece dünün ya da seçtiğiniz tek bir günün) satış adedini ve oluşan ciroyu görmek için takvimden ilgili günü seçiniz.</span>
+                        </li>
+                        <li class="d-flex align-items-start gap-2">
+                            <i class="bi bi-calendar3 text-info mt-1"></i>
+                            <span><strong class="text-light">Ay Seçimi:</strong> Seçtiğiniz ayın tamamında (örneğin Kasım 2026 ayı boyunca) kasadan geçen toplam ürün miktarını ve üretilen brüt ciroyu incelemek için ayı seçiniz.</span>
+                        </li>
+                        <li class="d-flex align-items-start gap-2">
+                            <i class="bi bi-lightning-charge text-success mt-1"></i>
+                            <span><strong class="text-light">Hızlı Butonlar:</strong> Tek tıkla <em>Bugün</em>, <em>Bu Ay</em> veya ürünün sisteme eklendiği ilk günden beri yapılan <em>Tüm Zamanlar</em> satışlarına anında dönebilirsiniz.</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alt Kısım: Son Stok Hareketleri Tablosu -->
+    <div class="col-12">
+        <div class="card dark-panel-card">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 pt-3 pb-2 px-4 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-white">
+                    <i class="bi bi-clock-history me-2 text-warning"></i>Bu Ürüne Ait Son Stok Hareketleri (Son 10 Kayıt)
+                </h6>
+                <a asp-controller="Stock" asp-action="Movements" asp-route-productId="@Model.Id" class="btn-view-history">
+                    <i class="bi bi-clock-history"></i>
+                    <span>Tüm Geçmişi İncele</span>
+                    <i class="bi bi-arrow-right arrow-icon"></i>
+                </a>
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.StockMovements.Any())
+                {
+                    <div class="p-4 text-center text-secondary small">
+                        <i class="bi bi-inbox fs-3 d-block mb-1"></i>
+                        Bu ürüne ait henüz herhangi bir stok hareketi kaydedilmemiş.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover align-middle mb-0 small" style="--bs-table-bg: transparent;">
+                            <thead>
+                                <tr class="text-secondary border-bottom border-secondary border-opacity-25">
+                                    <th class="ps-4">Tarih</th>
+                                    <th>İşlem Türü</th>
+                                    <th class="text-center">Önceki Stok</th>
+                                    <th class="text-center">Hareket Miktarı</th>
+                                    <th class="text-center">Yeni Stok</th>
+                                    <th class="text-end">İşlem Maliyeti</th>
+                                    <th>Açıklama / İrsaliye</th>
+                                    <th class="pe-4">İşlemi Yapan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var m in Model.StockMovements)
+                                {
+                                    var isPositive = m.NewStock >= m.PreviousStock;
+                                    <tr>
+                                        <td class="ps-4 text-secondary small">@m.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                        <td>
+                                            @switch (m.MovementType)
+                                            {
+                                                case SepetMarket.Models.Enums.StockMovementType.Purchase:
+                                                    <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50">Mal Alımı (+)</span>
+                                                    break;
+                                                case SepetMarket.Models.Enums.StockMovementType.Sale:
+                                                    <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-50">Kasa Satışı (-)</span>
+                                                    break;
+                                                case SepetMarket.Models.Enums.StockMovementType.Return:
+                                                    <span class="badge bg-primary bg-opacity-25 text-primary border border-primary border-opacity-50">Müşteri İadesi (+)</span>
+                                                    break;
+                                                case SepetMarket.Models.Enums.StockMovementType.Waste:
+                                                    <span class="badge bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50">Zayi / Fire (-)</span>
+                                                    break;
+                                                case SepetMarket.Models.Enums.StockMovementType.Adjustment:
+                                                    <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50">Sayım Düzeltme</span>
+                                                    break;
+                                            }
+                                        </td>
+                                        <td class="text-center text-secondary">@m.PreviousStock @Model.Unit</td>
+                                        <td class="text-center fw-bold @(isPositive ? "text-success" : "text-danger")">
+                                            @(isPositive ? "+" : "-")@m.Quantity @Model.Unit
+                                        </td>
+                                        <td class="text-center fw-bold text-white">@m.NewStock @Model.Unit</td>
+                                        <td class="text-end text-secondary">@m.UnitCost.ToString("N2") ₺</td>
+                                        <td class="text-secondary text-truncate" style="max-width: 180px;" title="@m.Note">
+                                            @(string.IsNullOrWhiteSpace(m.Note) ? "-" : m.Note)
+                                        </td>
+                                        <td class="pe-4 text-secondary small">
+                                            @(m.AppUser?.FullName ?? m.AppUser?.UserName ?? "Sistem")
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/jsbarcode/JsBarcode.all.min.js"></script>
+    <script>
+        // Gerçek Okutulabilir Barkod Üretimi (JsBarcode - EAN / CODE128)
+        document.addEventListener('DOMContentLoaded', function () {
+            const rawBarcode = "@Model.Barcode".trim();
+            if (rawBarcode) {
+                try {
+                    JsBarcode("#barcodeSvg", rawBarcode, {
+                        format: (rawBarcode.length === 13) ? "EAN13" : ((rawBarcode.length === 8) ? "EAN8" : "CODE128"),
+                        width: 1.8,
+                        height: 52,
+                        displayValue: false,
+                        margin: 4,
+                        background: "#ffffff",
+                        lineColor: "#0f172a"
+                    });
+                } catch (err) {
+                    // Checksum veya format hatası durumunda evrensel CODE128'e düş
+                    try {
+                        JsBarcode("#barcodeSvg", rawBarcode, {
+                            format: "CODE128",
+                            width: 1.8,
+                            height: 52,
+                            displayValue: false,
+                            margin: 4,
+                            background: "#ffffff",
+                            lineColor: "#0f172a"
+                        });
+                    } catch (fallbackErr) {
+                        console.warn("Barkod çizilemedi:", fallbackErr);
+                    }
+                }
+            }
+
+            // Bootstrap Tooltip Başlatma
+            var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            tooltipTriggerList.map(function (tooltipTriggerEl) {
+                return new bootstrap.Tooltip(tooltipTriggerEl);
+            });
+        });
+
+        function copyBarcode() {
+            const barcode = document.getElementById('barcodeText').innerText.trim();
+            if (!barcode) return;
+            navigator.clipboard.writeText(barcode).then(() => {
+                const icon = document.getElementById('copyIcon');
+                const text = document.getElementById('copyText');
+                icon.className = 'bi bi-check-lg text-success';
+                text.textContent = 'Kopyalandı!';
+                text.className = 'small text-success fw-bold';
+                setTimeout(() => {
+                    icon.className = 'bi bi-clipboard';
+                    text.textContent = 'Kopyala';
+                    text.className = 'small';
+                }, 2000);
+            });
+        }
+
+        // Satış Performansı Gün/Ay Filtreleme Mantığı
+        const currentProductId = @Model.Id;
+
+        async function updateSalesStats(period, dateVal = null, monthVal = null) {
+            const container = document.getElementById('salesStatsContainer');
+            if (container) container.style.opacity = '0.35';
+
+            try {
+                let url = `/Products/GetSalesStats?id=${currentProductId}&period=${encodeURIComponent(period)}`;
+                if (dateVal) url += `&date=${encodeURIComponent(dateVal)}`;
+                if (monthVal) url += `&month=${encodeURIComponent(monthVal)}`;
+
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.success) {
+                    const qtyElem = document.getElementById('statQuantityVal');
+                    const revElem = document.getElementById('statRevenueVal');
+                    const rcptElem = document.getElementById('statReceiptCount');
+                    const labelElem = document.getElementById('statFilterText');
+
+                    if (qtyElem) qtyElem.textContent = data.quantity;
+                    if (revElem) revElem.textContent = data.revenueFormatted;
+                    if (rcptElem) rcptElem.textContent = data.receiptCount;
+                    if (labelElem) labelElem.textContent = data.filterLabel;
+                }
+            } catch (err) {
+                console.error('Satış verisi güncellenirken hata oluştu:', err);
+            } finally {
+                if (container) container.style.opacity = '1';
+            }
+        }
+
+        // Hızlı Dönem Butonları (Tüm Zamanlar / Bu Ay / Bugün)
+        document.querySelectorAll('.sales-period-group button').forEach(button => {
+            button.addEventListener('click', function () {
+                document.querySelectorAll('.sales-period-group button').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+
+                // Tarih girişlerini sıfırla
+                const dayInput = document.getElementById('filterDayInput');
+                const monthInput = document.getElementById('filterMonthInput');
+                if (dayInput) dayInput.value = '';
+                if (monthInput) monthInput.value = '';
+
+                const period = this.getAttribute('data-period');
+                updateSalesStats(period);
+            });
+        });
+
+        // Belirli Gün Seçimi
+        const dayInput = document.getElementById('filterDayInput');
+        if (dayInput) {
+            dayInput.addEventListener('change', function () {
+                if (!this.value) return;
+                document.querySelectorAll('.sales-period-group button').forEach(b => b.classList.remove('active'));
+                const monthInput = document.getElementById('filterMonthInput');
+                if (monthInput) monthInput.value = '';
+
+                updateSalesStats('custom_day', this.value, null);
+            });
+        }
+
+        // Belirli Ay Seçimi
+        const monthInput = document.getElementById('filterMonthInput');
+        if (monthInput) {
+            monthInput.addEventListener('change', function () {
+                if (!this.value) return;
+                document.querySelectorAll('.sales-period-group button').forEach(b => b.classList.remove('active'));
+                const dayInput = document.getElementById('filterDayInput');
+                if (dayInput) dayInput.value = '';
+
+                updateSalesStats('custom_month', null, this.value);
+            });
+        }
+    </script>
+}
+

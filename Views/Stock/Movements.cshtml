@@ -1,0 +1,186 @@
+@model SepetMarket.Models.ViewModels.PagedResult<SepetMarket.Models.Entities.StockMovement>
+@using SepetMarket.Models.Enums
+@{
+    ViewData["Title"] = "Stok Hareket Geçmişi";
+    int? selectedProductId = ViewBag.SelectedProductId as int?;
+    StockMovementType? selectedMovementType = ViewBag.SelectedMovementType as StockMovementType?;
+    bool isFiltered = (selectedProductId.HasValue && selectedProductId.Value > 0) || selectedMovementType.HasValue;
+    var productList = ViewBag.Products as SelectList;
+}
+
+<!-- Filtreleme Alanı (Özel Kapsül Input & Tom Select Tasarımı) -->
+<div class="card dark-panel-card mb-4" style="position: relative; z-index: 50;">
+    <div class="card-body p-3">
+        <form method="get" asp-action="Movements" class="row g-3 align-items-center">
+            <!-- Ürün Seçimi (Tom Select) -->
+            <div class="col-md-5 col-lg-4">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon">
+                        <i class="bi bi-box-seam"></i>
+                    </span>
+                    <select id="movementProductSelect" name="productId" placeholder="Ürün adı veya barkod ile arayın..." autocomplete="off">
+                        <option value=""></option>
+                        @if (productList != null)
+                        {
+                            foreach (var item in productList)
+                            {
+                                if (selectedProductId.HasValue && selectedProductId.Value.ToString() == item.Value)
+                                {
+                                    <option value="@item.Value" selected>@item.Text</option>
+                                }
+                                else
+                                {
+                                    <option value="@item.Value">@item.Text</option>
+                                }
+                            }
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <!-- İşlem Türü Seçimi (Tom Select) -->
+            <div class="col-md-4 col-lg-3">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon icon-purple">
+                        <i class="bi bi-arrow-left-right"></i>
+                    </span>
+                    <select id="movementTypeSelect" name="movementType" placeholder="İşlem türü seçiniz..." autocomplete="off">
+                        <option value=""></option>
+                        <option value="1" selected="@(selectedMovementType == StockMovementType.Purchase)">Mal Alımı (+)</option>
+                        <option value="2" selected="@(selectedMovementType == StockMovementType.Return)">Müşteri İadesi (+)</option>
+                        <option value="3" selected="@(selectedMovementType == StockMovementType.Sale)">Satış Çıkışı (-)</option>
+                        <option value="4" selected="@(selectedMovementType == StockMovementType.Waste)">Zayi / Fire (-)</option>
+                        <option value="5" selected="@(selectedMovementType == StockMovementType.Adjustment)">Sayım Düzeltme</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Eylem Butonları -->
+            <div class="col-md-3 col-lg-5 d-flex gap-2 justify-content-md-end flex-wrap align-items-center">
+                <button type="submit" class="btn-filter-submit">
+                    <i class="bi bi-funnel-fill"></i>
+                    <span>Filtrele</span>
+                </button>
+                @if (isFiltered)
+                {
+                    <a asp-action="Movements" class="btn-filter-reset" title="Filtrelemeyi Temizle">
+                        <i class="bi bi-x-circle-fill"></i>
+                        <span>Temizle</span>
+                    </a>
+                }
+                <a asp-action="Index" class="btn-header-add" title="Yeni Stok Hareketi Ekle">
+                    <i class="bi bi-plus-lg"></i>
+                    <span>Stok İşlemi</span>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Hareket Tablosu -->
+<div class="card dark-panel-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0 small" style="--bs-table-bg: transparent;">
+                <thead>
+                    <tr class="text-secondary border-bottom border-secondary border-opacity-25">
+                        <th class="ps-4">Tarih & Saat</th>
+                        <th>Barkod</th>
+                        <th>Ürün</th>
+                        <th>İşlem Türü</th>
+                        <th class="text-center">Önceki Stok</th>
+                        <th class="text-center">İşlem Adedi</th>
+                        <th class="text-center">Yeni Stok</th>
+                        <th class="text-end">Birim Maliyet</th>
+                        <th>Personel</th>
+                        <th class="pe-4">Açıklama</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        var isIncrease = item.NewStock >= item.PreviousStock;
+                        <tr>
+                            <td class="ps-4 text-secondary">@item.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td class="font-monospace text-info">@item.Product?.Barcode</td>
+                            <td>
+                                @if (item.ProductId > 0)
+                                {
+                                    <a asp-controller="Products" asp-action="Details" asp-route-id="@item.ProductId" asp-route-from="stock"
+                                       class="product-badge-link"
+                                       title="@(item.Product?.Name) ürününün detaylarını görüntüle">
+                                        <i class="bi bi-box-seam text-info"></i>
+                                        <span>@(item.Product?.Name ?? "-")</span>
+                                        <i class="bi bi-box-arrow-up-right badge-link-icon"></i>
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span class="text-white">@(item.Product?.Name ?? "-")</span>
+                                }
+                            </td>
+                            <td>
+                                @switch (item.MovementType)
+                                {
+                                    case StockMovementType.Purchase:
+                                        <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50">Mal Alımı (+)</span>
+                                        break;
+                                    case StockMovementType.Sale:
+                                        <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-50">Satış Çıkışı (-)</span>
+                                        break;
+                                    case StockMovementType.Return:
+                                        <span class="badge bg-primary bg-opacity-25 text-primary border border-primary border-opacity-50">Müşteri İadesi (+)</span>
+                                        break;
+                                    case StockMovementType.Waste:
+                                        <span class="badge bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50">Zayi / Fire (-)</span>
+                                        break;
+                                    case StockMovementType.Adjustment:
+                                        <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50">Sayım Düzeltme</span>
+                                        break;
+                                }
+                            </td>
+                            <td class="text-center text-secondary">@item.PreviousStock</td>
+                            <td class="text-center fw-bold @(isIncrease ? "text-success" : "text-danger")">
+                                @(isIncrease ? "+" : "-")@item.Quantity
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-secondary bg-opacity-25 text-white px-2 py-1">@item.NewStock</span>
+                            </td>
+                            <td class="text-end text-secondary">@item.UnitCost.ToString("N2") ₺</td>
+                            <td class="text-secondary">@(item.AppUser?.UserName ?? "Sistem")</td>
+                            <td class="pe-4 text-secondary">@item.Note</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Sayfalama Component (Max 10 Kayıt / Sayfa) -->
+        @await Component.InvokeAsync("Pagination", Model)
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // Ürün Arama Tom Select (Yazarak anında ürün ve barkod arama)
+            new TomSelect('#movementProductSelect', {
+                create: false,
+                maxItems: 1,
+                allowEmptyOption: false,
+                placeholder: 'Ürün adı veya barkod ile arayın...',
+                plugins: ['clear_button']
+            });
+
+            // İşlem Türü Tom Select (Mal Alımı, Satış, İade, Zayi, Sayım)
+            new TomSelect('#movementTypeSelect', {
+                create: false,
+                maxItems: 1,
+                allowEmptyOption: false,
+                placeholder: 'İşlem türü seçiniz...',
+                plugins: ['clear_button']
+            });
+        });
+    </script>
+}
+

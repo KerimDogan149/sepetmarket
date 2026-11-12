@@ -1,0 +1,169 @@
+@model SepetMarket.Models.ViewModels.IPagedResult
+@{
+    if (Model == null || Model.TotalCount == 0)
+    {
+        return;
+    }
+
+    // Mevcut URL'deki tüm filtre ve çoklu seçim parametrelerini (search, categoryIds, status vb.) koru
+    string BuildPageUrl(int targetPage)
+    {
+        var qb = new Microsoft.AspNetCore.Http.Extensions.QueryBuilder();
+        foreach (var kvp in Context.Request.Query)
+        {
+            if (!string.Equals(kvp.Key, "page", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var val in kvp.Value)
+                {
+                    if (val != null)
+                    {
+                        qb.Add(kvp.Key, val);
+                    }
+                }
+            }
+        }
+        qb.Add("page", targetPage.ToString());
+        return Context.Request.Path + qb.ToQueryString().Value;
+    }
+
+    int startPage = Math.Max(1, Model.PageNumber - 2);
+    int endPage = Math.Min(Model.TotalPages, Model.PageNumber + 2);
+
+    if (endPage - startPage < 4)
+    {
+        if (startPage == 1)
+        {
+            endPage = Math.Min(Model.TotalPages, startPage + 4);
+        }
+        else if (endPage == Model.TotalPages)
+        {
+            startPage = Math.Max(1, endPage - 4);
+        }
+    }
+}
+
+<div class="pos-pagination-wrapper">
+    <!-- Sol: Kayıt Bilgi Rozeti -->
+    <div class="pos-pagination-info">
+        <span class="pos-pagination-dot"></span>
+        <span>
+            Toplam <strong class="text-white">@Model.TotalCount</strong> kayıttan
+            <strong class="text-info">@Model.FirstItemIndex - @Model.LastItemIndex</strong> arası gösteriliyor
+            <span class="text-secondary ms-1">(Sayfa @Model.PageNumber / @Model.TotalPages)</span>
+        </span>
+    </div>
+
+    <!-- Sağ: Sayfa Numaraları ve Gezinme Butonları -->
+    @if (Model.TotalPages > 1)
+    {
+        <nav aria-label="Sayfalama">
+            <ul class="pos-pagination-list">
+                <!-- İlk Sayfa -->
+                <li>
+                    @if (Model.HasPreviousPage)
+                    {
+                        <a href="@BuildPageUrl(1)" class="pos-page-btn" title="İlk Sayfa">
+                            <i class="bi bi-chevron-double-left"></i>
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="pos-page-btn disabled">
+                            <i class="bi bi-chevron-double-left"></i>
+                        </span>
+                    }
+                </li>
+
+                <!-- Önceki Sayfa -->
+                <li>
+                    @if (Model.HasPreviousPage)
+                    {
+                        <a href="@BuildPageUrl(Model.PageNumber - 1)" class="pos-page-btn" title="Önceki Sayfa">
+                            <i class="bi bi-chevron-left"></i>
+                            <span class="d-none d-sm-inline ms-1">Önceki</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="pos-page-btn disabled">
+                            <i class="bi bi-chevron-left"></i>
+                            <span class="d-none d-sm-inline ms-1">Önceki</span>
+                        </span>
+                    }
+                </li>
+
+                <!-- Sayfa Numaraları -->
+                @if (startPage > 1)
+                {
+                    <li>
+                        <a href="@BuildPageUrl(1)" class="pos-page-btn">1</a>
+                    </li>
+                    @if (startPage > 2)
+                    {
+                        <li><span class="pos-page-ellipsis">...</span></li>
+                    }
+                }
+
+                @for (int i = startPage; i <= endPage; i++)
+                {
+                    <li>
+                        @if (i == Model.PageNumber)
+                        {
+                            <span class="pos-page-btn active">@i</span>
+                        }
+                        else
+                        {
+                            <a href="@BuildPageUrl(i)" class="pos-page-btn">@i</a>
+                        }
+                    </li>
+                }
+
+                @if (endPage < Model.TotalPages)
+                {
+                    @if (endPage < Model.TotalPages - 1)
+                    {
+                        <li><span class="pos-page-ellipsis">...</span></li>
+                    }
+                    <li>
+                        <a href="@BuildPageUrl(Model.TotalPages)" class="pos-page-btn">@Model.TotalPages</a>
+                    </li>
+                }
+
+                <!-- Sonraki Sayfa -->
+                <li>
+                    @if (Model.HasNextPage)
+                    {
+                        <a href="@BuildPageUrl(Model.PageNumber + 1)" class="pos-page-btn" title="Sonraki Sayfa">
+                            <span class="d-none d-sm-inline me-1">Sonraki</span>
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="pos-page-btn disabled">
+                            <span class="d-none d-sm-inline me-1">Sonraki</span>
+                            <i class="bi bi-chevron-right"></i>
+                        </span>
+                    }
+                </li>
+
+                <!-- Son Sayfa -->
+                <li>
+                    @if (Model.HasNextPage)
+                    {
+                        <a href="@BuildPageUrl(Model.TotalPages)" class="pos-page-btn" title="Son Sayfa">
+                            <i class="bi bi-chevron-double-right"></i>
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="pos-page-btn disabled">
+                            <i class="bi bi-chevron-double-right"></i>
+                        </span>
+                    }
+                </li>
+            </ul>
+        </nav>
+    }
+</div>
+
