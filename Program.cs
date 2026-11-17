@@ -37,8 +37,14 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 builder.Services.AddControllersWithViews(options =>
 {
-    // Ondalık sayıların nokta/virgül ayrımında binlik basamak olarak algılanmasını önleyen binder
+    // Ondalık sayıların nokta/virgül ayrımında binlik basamak olarak algılanmasını önleyen binder (Form Verileri İçin)
     options.ModelBinderProviders.Insert(0, new DecimalModelBinderProvider());
+})
+.AddJsonOptions(options =>
+{
+    // JSON API isteklerinde [FromBody] gelen tutarlarda . ve , ayrımını sorunsuz işleyen converter (Parçalı Ödeme ve POS İçin)
+    options.JsonSerializerOptions.Converters.Add(new FlexibleDecimalJsonConverter());
+    options.JsonSerializerOptions.Converters.Add(new FlexibleNullableDecimalJsonConverter());
 });
 
 var app = builder.Build();

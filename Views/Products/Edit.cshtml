@@ -68,13 +68,13 @@
 
                         <div class="col-md-4">
                             <label asp-for="PurchasePrice" class="form-label small fw-semibold text-secondary">Birim Alış Maliyeti (₺) *</label>
-                            <input asp-for="PurchasePrice" id="purchasePriceInput" type="number" step="0.01" min="0" class="form-control" oninput="calcMargin()" required />
+                            <input asp-for="PurchasePrice" id="purchasePriceInput" type="text" inputmode="decimal" class="form-control" oninput="calcMargin()" required />
                             <span asp-validation-for="PurchasePrice" class="text-danger small"></span>
                         </div>
 
                         <div class="col-md-4">
                             <label asp-for="SalePrice" class="form-label small fw-semibold text-secondary">Perakende Satış Fiyatı (₺) *</label>
-                            <input asp-for="SalePrice" id="salePriceInput" type="number" step="0.01" min="0.01" class="form-control fw-bold text-success" oninput="calcMargin()" required />
+                            <input asp-for="SalePrice" id="salePriceInput" type="text" inputmode="decimal" class="form-control fw-bold text-success" oninput="calcMargin()" required />
                             <span asp-validation-for="SalePrice" class="text-danger small"></span>
                         </div>
 
@@ -253,7 +253,7 @@
 
                     // Satış Fiyatı kontrolü (0 olamaz)
                     const saleInput = document.getElementById('salePriceInput');
-                    const saleVal = parseFloat(saleInput?.value) || 0;
+                    const saleVal = parseFlexibleMoney(saleInput?.value);
                     if (saleVal <= 0) {
                         e.preventDefault();
                         hasError = true;
@@ -340,8 +340,8 @@
         });
 
         function calcMargin() {
-            const cost = parseFloat(document.getElementById('purchasePriceInput')?.value) || 0;
-            const sale = parseFloat(document.getElementById('salePriceInput')?.value) || 0;
+            const cost = parseFlexibleMoney(document.getElementById('purchasePriceInput')?.value);
+            const sale = parseFlexibleMoney(document.getElementById('salePriceInput')?.value);
             const profit = sale - cost;
             const margin = cost > 0 ? ((profit / cost) * 100).toFixed(1) : 100;
             const el = document.getElementById('profitPreview');

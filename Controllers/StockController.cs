@@ -103,17 +103,26 @@ public class StockController : Controller
                 break;
         }
 
-        // Formdan gelen birim maliyeti güvenli ayrıştır (nokta/virgül çakışmasını önler)
+        // Formdan gelen birim maliyeti güvenli ayrıştır (nokta/virgül ve binlik ayracı çakışmasını önler)
         decimal? effectiveUnitCost = unitCost;
         if (Request.HasFormContentType && Request.Form.ContainsKey("unitCost"))
         {
             var raw = Request.Form["unitCost"].ToString();
             if (!string.IsNullOrWhiteSpace(raw))
             {
-                var normalized = raw.Trim().Replace(',', '.');
-                if (decimal.TryParse(normalized, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed) && parsed > 0)
+                var str = raw.Trim().Replace("₺", "").Replace("TL", "").Replace("tl", "").Trim();
+                if (str.Contains('.') && str.Contains(','))
                 {
-                    effectiveUnitCost = parsed;
+                    str = str.IndexOf('.') < str.IndexOf(',') ? str.Replace(".", "").Replace(',', '.') : str.Replace(",", "");
+                }
+                else if (str.Contains(','))
+                {
+                    str = str.Replace(',', '.');
+                }
+
+                if (decimal.TryParse(str, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed) && parsed > 0)
+                {
+                    effectiveUnitCost = Math.Round(parsed, 2);
                 }
             }
         }

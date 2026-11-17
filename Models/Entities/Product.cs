@@ -60,6 +60,17 @@ public class Product : BaseEntity
     [MaxLength(20, ErrorMessage = "Birim en fazla 20 karakter olabilir.")]
     public string Unit { get; set; } = "Adet";
 
+    /// <summary>
+    /// Kasa / POS ekranında üstteki hızlı butonlarda (Hızlı Okut) gösterilsin mi? (Favori / Hızlı Satış)
+    /// </summary>
+    [Display(Name = "Kasa Hızlı Butonlarında Göster")]
+    public bool IsQuickSale { get; set; } = false;
+
+    /// <summary>
+    /// Kasa Hızlı Butonlarındaki gösterim sıralaması (0, 1, 2...)
+    /// </summary>
+    public int QuickSaleOrder { get; set; } = 0;
+
     // Navigation Properties
     public ICollection<StockMovement> StockMovements { get; set; } = new List<StockMovement>();
     public ICollection<SaleItem> SaleItems { get; set; } = new List<SaleItem>();

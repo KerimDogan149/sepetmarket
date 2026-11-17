@@ -24,12 +24,32 @@ public class DecimalModelBinder : IModelBinder
             return Task.CompletedTask;
         }
 
-        // Hem nokta hem virgülü ondalık ayırıcıya dönüştür
-        var normalized = value.Trim().Replace(',', '.');
+        // Para birimi ve sembolleri temizle
+        var str = value.Trim().Replace("₺", "").Replace("TL", "").Replace("tl", "").Trim();
 
-        if (decimal.TryParse(normalized, NumberStyles.Any, CultureInfo.InvariantCulture, out var result))
+        // Hem nokta hem virgül varsa (örn. 1.250,50 veya 1,250.50)
+        if (str.Contains('.') && str.Contains(','))
         {
-            bindingContext.Result = ModelBindingResult.Success(result);
+            if (str.IndexOf('.') < str.IndexOf(','))
+            {
+                // 1.250,50 -> noktayı kaldır, virgülü noktaya çevir
+                str = str.Replace(".", "").Replace(',', '.');
+            }
+            else
+            {
+                // 1,250.50 -> virgülü kaldır
+                str = str.Replace(",", "");
+            }
+        }
+        else if (str.Contains(','))
+        {
+            // 150,50 -> 150.50
+            str = str.Replace(',', '.');
+        }
+
+        if (decimal.TryParse(str, NumberStyles.Any, CultureInfo.InvariantCulture, out var result))
+        {
+            bindingContext.Result = ModelBindingResult.Success(Math.Round(result, 2));
         }
         else
         {

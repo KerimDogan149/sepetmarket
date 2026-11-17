@@ -157,6 +157,9 @@ public class ProductsController : Controller
             return View(model);
         }
 
+        model.PurchasePrice = Math.Round(Math.Max(0m, model.PurchasePrice), 2);
+        model.SalePrice = Math.Round(Math.Max(0m, model.SalePrice), 2);
+
         _context.Products.Add(model);
         await _context.SaveChangesAsync();
 
@@ -369,8 +372,8 @@ public class ProductsController : Controller
         existing.Barcode = model.Barcode;
         existing.Name = model.Name;
         existing.CategoryId = model.CategoryId;
-        existing.PurchasePrice = model.PurchasePrice;
-        existing.SalePrice = model.SalePrice;
+        existing.PurchasePrice = Math.Round(Math.Max(0m, model.PurchasePrice), 2);
+        existing.SalePrice = Math.Round(Math.Max(0m, model.SalePrice), 2);
         existing.TaxRate = model.TaxRate;
         existing.StockQuantity = model.StockQuantity;
         existing.CriticalStockLevel = model.CriticalStockLevel;

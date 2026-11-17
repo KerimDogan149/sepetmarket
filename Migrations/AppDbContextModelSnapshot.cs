@@ -326,8 +326,8 @@ namespace SepetMarket.Migrations
 
                     b.Property<string>("Barcode")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                        .HasMaxLength(14)
+                        .HasColumnType("nvarchar(14)");
 
                     b.Property<int>("CategoryId")
                         .HasColumnType("int");
@@ -339,6 +339,9 @@ namespace SepetMarket.Migrations
                         .HasColumnType("int");
 
                     b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsQuickSale")
                         .HasColumnType("bit");
 
                     b.Property<string>("Name")

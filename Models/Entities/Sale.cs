@@ -42,6 +42,14 @@ public class Sale : BaseEntity
     [Column(TypeName = "decimal(18,2)")]
     public decimal CardPaid { get; set; }
 
+    /// <summary>
+    /// Parçalı ödeme kalemlerinin dökümü (Örn: 1. Kart: 150₺, 2. Kart: 100₺, Nakit: 50₺)
+    /// </summary>
+    public string? SplitDetails { get; set; }
+
+    [MaxLength(500)]
+    public string? SaleNote { get; set; }
+
     [Required]
     public PaymentMethod PaymentMethod { get; set; } = PaymentMethod.Cash;
 
@@ -60,6 +68,12 @@ public class Sale : BaseEntity
     /// </summary>
     public string? AppUserId { get; set; }
     public AppUser? AppUser { get; set; }
+
+    /// <summary>
+    /// Cari / Veresiye satışlarda ilişkili müşteri
+    /// </summary>
+    public int? CustomerId { get; set; }
+    public Customer? Customer { get; set; }
 
     // Navigation Property
     public ICollection<SaleItem> SaleItems { get; set; } = new List<SaleItem>();

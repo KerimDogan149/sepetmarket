@@ -199,6 +199,14 @@
                                             {
                                                 <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-50">Kredi Kartı</span>
                                             }
+                                            else if (sale.PaymentMethod == PaymentMethod.MealCard)
+                                            {
+                                                <span class="badge bg-primary bg-opacity-25 text-primary border border-primary border-opacity-50">Yemek Kartı</span>
+                                            }
+                                            else if (sale.PaymentMethod == PaymentMethod.CreditAccount)
+                                            {
+                                                <span class="badge bg-secondary bg-opacity-25 text-light border border-secondary border-opacity-50">Cari Hesap</span>
+                                            }
                                             else
                                             {
                                                 <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50">Parçalı</span>

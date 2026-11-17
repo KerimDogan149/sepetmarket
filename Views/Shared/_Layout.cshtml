@@ -6,6 +6,7 @@
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
     var isHomeLauncher = currentController == "Home" && currentAction == "Index";
     var isDashboard = currentController == "Home" && currentAction == "Dashboard";
+    var isPosScreen = currentController == "Pos";
     var isAdmin = User.IsInRole(DbSeeder.RoleAdmin);
 
     int criticalStockCount = 0;
@@ -29,7 +30,7 @@
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
-    <div class="app-wrapper">
+    <div class="app-wrapper @(isPosScreen ? "pos-fullscreen-wrapper" : "")">
         <!-- Sol Menü (Sidebar) -->
         <aside class="app-sidebar" id="appSidebar">
             <a class="sidebar-brand" asp-controller="Home" asp-action="Index">
@@ -147,31 +148,34 @@
         </aside>
 
         <!-- Ana İçerik Alanı -->
-        <div class="app-main @(isHomeLauncher ? "home-launcher-main" : "")">
-            <header class="app-topbar">
-                <div class="d-flex align-items-center gap-3">
-                    <button class="btn btn-sm btn-outline-light d-lg-none" type="button"
-                            onclick="document.getElementById('appSidebar').classList.toggle('show')">
-                        <i class="bi bi-list fs-5"></i>
-                    </button>
-                    <h5 class="mb-0 fw-bold">@ViewData["Title"]</h5>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <a asp-controller="Home" asp-action="Dashboard"
-                       class="topbar-action-btn topbar-btn-summary @(isDashboard ? "active" : "")">
-                        <i class="bi bi-speedometer2"></i>
-                        <span>Özet Panel</span>
-                    </a>
-                    <a asp-controller="Pos" asp-action="Index"
-                       class="topbar-action-btn topbar-btn-pos">
-                        <i class="bi bi-upc-scan"></i>
-                        <span>Kasa Ekranı</span>
-                        <span class="topbar-kbd">F1</span>
-                    </a>
-                </div>
-            </header>
+        <div class="app-main @(isHomeLauncher ? "home-launcher-main" : "") @(isPosScreen ? "pos-fullscreen-main" : "")">
+            @if (!isPosScreen)
+            {
+                <header class="app-topbar">
+                    <div class="d-flex align-items-center gap-3">
+                        <button class="btn btn-sm btn-outline-light d-lg-none" type="button"
+                                onclick="document.getElementById('appSidebar').classList.toggle('show')">
+                            <i class="bi bi-list fs-5"></i>
+                        </button>
+                        <h5 class="mb-0 fw-bold">@ViewData["Title"]</h5>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <a asp-controller="Home" asp-action="Dashboard"
+                           class="topbar-action-btn topbar-btn-summary @(isDashboard ? "active" : "")">
+                            <i class="bi bi-speedometer2"></i>
+                            <span>Özet Panel</span>
+                        </a>
+                        <a asp-controller="Pos" asp-action="Index"
+                           class="topbar-action-btn topbar-btn-pos">
+                            <i class="bi bi-upc-scan"></i>
+                            <span>Kasa Ekranı</span>
+                            <span class="topbar-kbd">F1</span>
+                        </a>
+                    </div>
+                </header>
+            }
 
-            <main class="app-content">
+            <main class="app-content @(isPosScreen ? "pos-fullscreen-content" : "")">
                 <div class="w-100">
                     @if (TempData["Success"] != null)
                     {
@@ -216,6 +220,7 @@
 
     <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="~/lib/tom-select/js/tom-select.complete.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

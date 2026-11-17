@@ -839,6 +839,134 @@ body {
     text-overflow: ellipsis;
 }
 
+/* POS Ürün Rehberinde Seçilen Reyon Pill Tasarımı */
+.ts-wrapper.single .ts-control .item.pos-category-pill {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.3rem !important;
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.25) 0%, rgba(37, 99, 235, 0.32) 100%) !important;
+    border: 1px solid rgba(56, 189, 248, 0.5) !important;
+    color: #38bdf8 !important;
+    border-radius: 999px !important;
+    padding: 0 0.35rem 0 0.55rem !important;
+    height: 24px !important;
+    max-height: 24px !important;
+    font-size: 0.76rem !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.22) !important;
+    animation: posPillPop 0.2s var(--smooth-ease);
+    box-sizing: border-box !important;
+    margin: 0 0.65rem 0 0 !important;
+    flex-shrink: 0 !important;
+    max-width: calc(100% - 10px) !important;
+}
+
+.ts-wrapper.single .ts-control .item.pos-category-pill .pos-pill-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 140px;
+    display: inline-block;
+}
+
+.ts-wrapper.single .ts-control .item.pos-category-pill .pos-pill-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    margin-left: 0.25rem;
+    border-radius: 50%;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.16);
+    color: #e2e8f0;
+    transition: all 0.15s ease;
+    user-select: none;
+}
+
+.ts-wrapper.single .ts-control .item.pos-category-pill .pos-pill-remove:hover {
+    background: #ef4444;
+    color: #ffffff;
+    transform: scale(1.15);
+}
+
+/* POS Ürün Rehberi ve Hızlı Butonlar Modal Input Eşitlemesi (Boyut Değişmemesi İçin) */
+#productCatalogModal #catalogSearchInput,
+#quickSaleManagerModal #quickCatalogSearchInput {
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    font-size: 0.88rem !important;
+}
+
+#productCatalogModal #catalogSearchInput {
+    padding: 0.35rem 0.85rem !important;
+}
+
+#quickSaleManagerModal #quickCatalogSearchInput {
+    padding: 0.35rem 2.1rem 0.35rem 2.25rem !important;
+}
+
+#productCatalogModal .ts-wrapper,
+#quickSaleManagerModal .ts-wrapper {
+    height: 38px !important;
+}
+
+#productCatalogModal .ts-wrapper.single .ts-control,
+#quickSaleManagerModal .ts-wrapper.single .ts-control {
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    padding: 0 2rem 0 0.65rem !important;
+    font-size: 0.88rem !important;
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+}
+
+#productCatalogModal .ts-wrapper.single .ts-control > input,
+#quickSaleManagerModal .ts-wrapper.single .ts-control > input {
+    font-size: 0.88rem !important;
+    height: 24px !important;
+    line-height: 24px !important;
+    margin: 0 !important;
+    padding: 0 0.25rem !important;
+    flex: 1 1 auto !important;
+    min-width: 60px !important;
+}
+
+@keyframes posPillPop {
+    from {
+        transform: scale(0.85);
+        opacity: 0;
+    }
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.ts-wrapper .clear-button {
+    color: #94a3b8 !important;
+    opacity: 0.8 !important;
+    font-size: 1.1rem !important;
+    right: 10px !important;
+    transition: all 0.2s ease !important;
+}
+
+.ts-wrapper .clear-button:hover {
+    color: #f87171 !important;
+    opacity: 1 !important;
+    transform: scale(1.15) !important;
+}
+
 /* Yalnızca pos-field-capsule içindeki Tom Select için arka planı şeffaf yap */
 .pos-field-capsule .ts-wrapper,
 .pos-field-capsule .ts-wrapper.single {
@@ -2333,5 +2461,2440 @@ body {
     }
     .app-main {
         margin-left: 0;
+    }
+}
+
+/* =========================================================================
+   POS HIZLI SATIŞ TERMİNALİ (SEPETMARKET KOYU GLASSMORPHISM & NEON TEMASI)
+   ========================================================================= */
+.text-emerald {
+    color: #34d399 !important;
+}
+
+.pos-fullscreen-wrapper .app-sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.3s var(--smooth-ease);
+    z-index: 1060;
+}
+
+.pos-fullscreen-wrapper .app-sidebar.show {
+    transform: translateX(0);
+}
+
+.pos-fullscreen-main {
+    margin-left: 0 !important;
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background: radial-gradient(circle at 50% 10%, #1e293b 0%, #090d16 80%);
+}
+
+.pos-fullscreen-content {
+    padding: 0 !important;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.pos-sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 8, 17, 0.72);
+    backdrop-filter: blur(5px);
+    z-index: 1050;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+}
+
+.pos-sidebar-backdrop.show {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.pos-terminal-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100%;
+    background: radial-gradient(circle at 60% 18%, rgba(16, 185, 129, 0.06) 0%, rgba(14, 165, 233, 0.05) 35%, #090d16 85%);
+    color: #f8fafc;
+    user-select: none;
+}
+
+/* Üst Header (SepetMarket Topbar Uyumlu) */
+.pos-top-header {
+    height: 56px;
+    padding: 0 1.1rem;
+    background: rgba(11, 17, 32, 0.88);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+}
+
+.pos-header-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.48rem;
+    padding: 0.4rem 0.85rem;
+    border-radius: 0.65rem;
+    background: rgba(30, 41, 59, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    color: #e2e8f0;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none !important;
+    transition: all 0.24s var(--smooth-ease);
+    overflow: hidden;
+}
+
+.pos-header-btn i {
+    transition: transform 0.24s var(--smooth-ease);
+}
+
+.pos-header-btn:hover {
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
+    color: #ffffff;
+    border-color: rgba(56, 189, 248, 0.55);
+    box-shadow: 0 6px 16px rgba(14, 165, 233, 0.25);
+    transform: translateY(-2px);
+}
+
+.pos-header-btn:hover i {
+    transform: scale(1.16) rotate(-6deg);
+}
+
+.pos-header-btn:active {
+    transform: translateY(0) scale(0.96);
+}
+
+.pos-btn-catalog {
+    background: rgba(245, 158, 11, 0.12);
+    border-color: rgba(245, 158, 11, 0.35);
+    color: #fef3c7;
+}
+
+.pos-btn-catalog:hover {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.28) 0%, rgba(217, 119, 6, 0.22) 100%);
+    border-color: #fbbf24;
+    box-shadow: 0 6px 18px rgba(245, 158, 11, 0.3);
+}
+
+.pos-mini-kbd {
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.08rem 0.38rem;
+    border-radius: 0.32rem;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #fde68a;
+}
+
+/* SepetMarket POS Marka Logosu */
+.pos-brand-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+}
+
+.pos-brand-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+}
+
+.pos-brand-logo .brand-sepet {
+    color: #f8fafc;
+}
+
+.pos-brand-logo .brand-pos {
+    margin-left: 0.28rem;
+    padding: 0.15rem 0.5rem;
+    font-size: 0.88rem;
+    border-radius: 0.45rem;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(14, 165, 233, 0.22) 100%);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    color: #34d399;
+    text-shadow: 0 0 12px rgba(52, 211, 153, 0.4);
+}
+
+/* Donanım Çevre Birimleri Kapsülleri */
+.pos-hw-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    padding: 0.34rem 0.72rem;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    color: #cbd5e1;
+    font-size: 0.75rem;
+    transition: all 0.22s var(--smooth-ease);
+}
+
+.pos-hw-pill i {
+    color: #38bdf8;
+    transition: transform 0.22s var(--smooth-ease);
+}
+
+.pos-hw-pill:hover {
+    background: rgba(30, 41, 59, 0.95);
+    border-color: rgba(52, 211, 153, 0.55);
+    color: #ffffff;
+    transform: translateY(-2px);
+    box-shadow: 0 5px 14px rgba(16, 185, 129, 0.22);
+}
+
+.pos-hw-pill:hover i {
+    transform: scale(1.18);
+}
+
+.pos-hw-pill .hw-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 8px #10b981;
+}
+
+.pos-clock-badge {
+    font-family: var(--bs-font-monospace);
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #e2e8f0;
+    background: rgba(15, 23, 42, 0.85);
+    padding: 0.34rem 0.72rem;
+    border-radius: 0.55rem;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+/* Ana İki Sütunlu POS Alanı */
+.pos-main-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 345px 1fr;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    overflow: hidden;
+}
+
+/* SOL KONTROL PANELİ (Dark Glassmorphism) */
+.pos-left-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.52rem;
+    background: linear-gradient(165deg, rgba(21, 31, 50, 0.92) 0%, rgba(11, 17, 32, 0.96) 100%);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(16px);
+    border-radius: 0.9rem;
+    padding: 0.7rem;
+    overflow-y: auto;
+}
+
+/* 1. Genel Toplam Kutusu */
+.pos-total-card {
+    background: linear-gradient(135deg, rgba(6, 78, 59, 0.42) 0%, rgba(15, 23, 42, 0.95) 100%);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 20px rgba(0, 0, 0, 0.28);
+    border-radius: 0.75rem;
+    padding: 0.6rem 0.8rem;
+}
+
+.pos-total-amount-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 0.3rem;
+    line-height: 1.05;
+    margin-bottom: 0.45rem;
+}
+
+.pos-grand-total-digits {
+    font-family: var(--bs-font-monospace);
+    font-size: 2.35rem;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: -0.03em;
+    text-shadow: 0 2px 12px rgba(16, 185, 129, 0.25);
+}
+
+.pos-grand-total-currency {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: #34d399;
+    text-shadow: 0 0 14px rgba(52, 211, 153, 0.45);
+}
+
+.pos-fx-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(9, 13, 22, 0.65);
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    border-radius: 999px;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.73rem;
+    color: #cbd5e1;
+    cursor: pointer;
+    transition: all 0.22s var(--smooth-ease);
+}
+
+.pos-fx-bar:hover {
+    background: rgba(14, 165, 233, 0.16);
+    border-color: #38bdf8;
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+/* 2. Barkod Arama Satırı (SepetMarket Kapsül Stili) */
+.pos-barcode-row {
+    display: flex;
+    gap: 0.45rem;
+}
+
+.pos-barcode-capsule {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    background: rgba(9, 13, 22, 0.85);
+    border: 1.5px solid rgba(52, 211, 153, 0.45);
+    border-radius: 0.65rem;
+    padding-left: 0.7rem;
+    transition: all 0.22s var(--smooth-ease);
+}
+
+.pos-barcode-capsule:focus-within {
+    border-color: #10b981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22), 0 4px 14px rgba(16, 185, 129, 0.18);
+    background: rgba(9, 13, 22, 0.98);
+}
+
+.pos-barcode-icon {
+    color: #34d399;
+    font-size: 1.05rem;
+    margin-right: 0.45rem;
+}
+
+.pos-barcode-input {
+    width: 100%;
+    height: 40px;
+    background: transparent;
+    border: none;
+    color: #ffffff;
+    padding-right: 0.65rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    outline: none;
+}
+
+.pos-barcode-input::placeholder {
+    color: #64748b;
+    font-weight: 500;
+}
+
+.pos-barcode-search-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 0.65rem;
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.22) 0%, rgba(37, 99, 235, 0.22) 100%);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    color: #38bdf8;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.22s var(--smooth-ease);
+}
+
+.pos-barcode-search-btn i {
+    transition: transform 0.22s var(--smooth-ease);
+}
+
+.pos-barcode-search-btn:hover {
+    background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    border-color: #7dd3fc;
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(14, 165, 233, 0.4);
+    transform: translateY(-2px);
+}
+
+.pos-barcode-search-btn:hover i {
+    transform: scale(1.18) rotate(10deg);
+}
+
+/* 3. Adet / Miktar ve 1-0 Tuş Takımı */
+.pos-qty-card {
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 0.7rem;
+    padding: 0.5rem 0.6rem;
+}
+
+.pos-qty-label {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #94a3b8;
+    margin-bottom: 0.3rem;
+}
+
+.pos-qty-input-wrap {
+    position: relative;
+    margin-bottom: 0.42rem;
+}
+
+.pos-qty-input {
+    width: 100%;
+    height: 34px;
+    background: rgba(9, 13, 22, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 0.5rem;
+    color: #ffffff;
+    padding: 0 2rem 0 0.7rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    outline: none;
+    transition: all 0.2s ease;
+}
+
+.pos-qty-input:focus {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+}
+
+.pos-qty-clear-btn {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 0.85rem;
+    transition: color 0.18s ease;
+}
+
+.pos-qty-clear-btn:hover {
+    color: #f87171;
+}
+
+.pos-numpad-strip {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 0.25rem;
+}
+
+.pos-num-key {
+    height: 31px;
+    border-radius: 0.45rem;
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    color: #e2e8f0;
+    font-weight: 700;
+    font-size: 0.82rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.18s var(--smooth-ease);
+}
+
+.pos-num-key:hover {
+    background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    border-color: #7dd3fc;
+    color: #ffffff;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(14, 165, 233, 0.35);
+}
+
+.pos-num-key:active {
+    transform: translateY(0) scale(0.9);
+}
+
+/* 4. Temizle [F9] ve Ürün Sil [F10] (Kırmızı Glassmorphism + Mikro-Animasyon) */
+.pos-danger-actions-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.48rem;
+}
+
+.pos-btn-clear,
+.pos-btn-remove-item {
+    position: relative;
+    height: 48px;
+    border-radius: 0.68rem;
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.18) 0%, rgba(185, 28, 28, 0.24) 100%);
+    border: 1px solid rgba(248, 113, 113, 0.38);
+    color: #fecaca;
+    font-size: 0.8rem;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.15;
+    overflow: hidden;
+    transition: all 0.24s var(--smooth-ease);
+}
+
+.pos-btn-clear i,
+.pos-btn-remove-item i {
+    font-size: 1rem;
+    color: #f87171;
+    margin-bottom: 2px;
+    transition: transform 0.24s var(--smooth-ease), color 0.24s var(--smooth-ease);
+}
+
+.pos-btn-clear:hover,
+.pos-btn-remove-item:hover {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    border-color: #fca5a5;
+    color: #ffffff;
+    box-shadow: 0 8px 20px rgba(239, 68, 68, 0.42);
+    transform: translateY(-2px);
+}
+
+.pos-btn-clear:hover i {
+    color: #ffffff;
+    transform: scale(1.2) rotate(-10deg);
+}
+
+.pos-btn-remove-item:hover i {
+    color: #ffffff;
+    transform: scale(1.2) rotate(90deg);
+}
+
+.pos-btn-clear:active,
+.pos-btn-remove-item:active {
+    transform: translateY(0) scale(0.95);
+}
+
+/* 5. ÖDEME ŞEKLİ Kutusu */
+.pos-payment-method-box {
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 0.7rem;
+    padding: 0.5rem 0.6rem;
+}
+
+.pos-payment-title {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #94a3b8;
+    margin-bottom: 0.38rem;
+}
+
+.pos-payment-pills {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.36rem;
+}
+
+.pos-pay-pill {
+    height: 32px;
+    border-radius: 0.5rem;
+    background: rgba(30, 41, 59, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    color: #cbd5e1;
+    font-size: 0.76rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.32rem;
+    transition: all 0.22s var(--smooth-ease);
+}
+
+.pos-pay-pill i {
+    font-size: 0.88rem;
+    color: #94a3b8;
+    transition: transform 0.22s var(--smooth-ease), color 0.22s ease;
+}
+
+.pos-pay-pill:hover:not(.active) {
+    background: rgba(51, 65, 85, 0.92);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #ffffff;
+    transform: translateY(-2px);
+}
+
+.pos-pay-pill:hover:not(.active) i {
+    color: #38bdf8;
+    transform: scale(1.15);
+}
+
+.pos-pay-pill.active {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    border-color: #6ee7b7;
+    color: #ffffff;
+    box-shadow: 0 5px 15px rgba(16, 185, 129, 0.4);
+    transform: translateY(-1px);
+}
+
+.pos-pay-pill.active i {
+    color: #ffffff;
+    transform: scale(1.12);
+}
+
+/* 6. Fonksiyon Tuşları Grid (Parıltı Efektli & Mikro-Animasyonlu) */
+.pos-fn-buttons-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.48rem;
+    margin-top: auto;
+}
+
+.pos-fn-btn {
+    position: relative;
+    height: 54px;
+    border-radius: 0.72rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    font-size: 0.81rem;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.15;
+    overflow: hidden;
+    transition: all 0.25s var(--smooth-ease);
+}
+
+/* Parıltı (Shimmer Sweep) Animasyonu */
+.pos-fn-btn::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -120%;
+    width: 65%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+    transform: skewX(-22deg);
+    transition: left 0.55s var(--smooth-ease);
+    pointer-events: none;
+}
+
+.pos-fn-btn:hover::after {
+    left: 140%;
+}
+
+.pos-fn-btn i {
+    font-size: 1.15rem;
+    margin-bottom: 3px;
+    transition: transform 0.25s var(--smooth-ease);
+}
+
+.pos-fn-btn:hover {
+    transform: translateY(-3px) scale(1.015);
+}
+
+.pos-fn-btn:hover i {
+    transform: scale(1.2) rotate(-6deg);
+}
+
+.pos-fn-btn:active {
+    transform: translateY(0) scale(0.96);
+}
+
+/* Sağ Üst Kısayol Rozeti (F1, F2, F4...) */
+.fn-kbd {
+    position: absolute;
+    top: 5px;
+    right: 6px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    padding: 0.08rem 0.35rem;
+    border-radius: 0.32rem;
+    background: rgba(0, 0, 0, 0.32);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: rgba(255, 255, 255, 0.9);
+    letter-spacing: 0.02em;
+}
+
+/* Satış Yap [F1] - Zümrüt Yeşili Parıltılı */
+.pos-fn-btn.fn-sale {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    border-color: rgba(167, 243, 208, 0.55);
+    color: #ffffff;
+    font-weight: 800;
+    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35);
+}
+
+.pos-fn-btn.fn-sale:hover {
+    background: linear-gradient(135deg, #22c55e 0%, #059669 100%);
+    border-color: #a7f3d0;
+    box-shadow: 0 10px 26px rgba(16, 185, 129, 0.55);
+}
+
+/* Paket Servis [F4] - Kehribar / Amber */
+.pos-fn-btn.fn-delivery {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.24) 0%, rgba(217, 119, 6, 0.32) 100%);
+    border-color: rgba(251, 191, 36, 0.45);
+    color: #fef3c7;
+}
+
+.pos-fn-btn.fn-delivery i {
+    color: #fbbf24;
+}
+
+.pos-fn-btn.fn-delivery:hover {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    border-color: #fde68a;
+    color: #ffffff;
+    box-shadow: 0 8px 22px rgba(245, 158, 11, 0.45);
+}
+
+.pos-fn-btn.fn-delivery:hover i {
+    color: #ffffff;
+}
+
+/* İade [F5] - Turuncu / Mercan */
+.pos-fn-btn.fn-return {
+    background: linear-gradient(135deg, rgba(249, 115, 22, 0.22) 0%, rgba(234, 88, 12, 0.3) 100%);
+    border-color: rgba(251, 146, 60, 0.42);
+    color: #ffedd5;
+}
+
+.pos-fn-btn.fn-return i {
+    color: #fb923c;
+}
+
+.pos-fn-btn.fn-return:hover {
+    background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+    border-color: #fdba74;
+    color: #ffffff;
+    box-shadow: 0 8px 22px rgba(249, 115, 22, 0.45);
+}
+
+.pos-fn-btn.fn-return:hover i {
+    color: #ffffff;
+    transform: rotate(-180deg) scale(1.15);
+}
+
+/* İndirim [F6] - Mor / İndigo */
+.pos-fn-btn.fn-discount {
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.2) 0%, rgba(99, 102, 241, 0.28) 100%);
+    border-color: rgba(192, 132, 252, 0.4);
+    color: #f3e8ff;
+}
+
+.pos-fn-btn.fn-discount i {
+    color: #c084fc;
+}
+
+.pos-fn-btn.fn-discount:hover {
+    background: linear-gradient(135deg, #a855f7 0%, #6366f1 100%);
+    border-color: #d8b4fe;
+    color: #ffffff;
+    box-shadow: 0 8px 22px rgba(168, 85, 247, 0.45);
+}
+
+.pos-fn-btn.fn-discount:hover i {
+    color: #ffffff;
+}
+
+/* Fiyat Gör [F11] - Gökyüzü Mavisi / Cyan */
+.pos-fn-btn.fn-price-check {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.2) 0%, rgba(37, 99, 235, 0.28) 100%);
+    border-color: rgba(56, 189, 248, 0.4);
+    color: #e0f2fe;
+}
+
+.pos-fn-btn.fn-price-check i {
+    color: #38bdf8;
+}
+
+.pos-fn-btn.fn-price-check:hover {
+    background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    border-color: #7dd3fc;
+    color: #ffffff;
+    box-shadow: 0 8px 22px rgba(14, 165, 233, 0.45);
+}
+
+.pos-fn-btn.fn-price-check:hover i {
+    color: #ffffff;
+}
+
+/* Muhtelif [F12] - Turkuaz / Teal */
+.pos-fn-btn.fn-misc {
+    background: linear-gradient(135deg, rgba(20, 184, 166, 0.2) 0%, rgba(13, 148, 136, 0.28) 100%);
+    border-color: rgba(45, 212, 191, 0.4);
+    color: #ccfbf1;
+}
+
+.pos-fn-btn.fn-misc i {
+    color: #2dd4bf;
+}
+
+.pos-fn-btn.fn-misc:hover {
+    background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%);
+    border-color: #99f6e4;
+    color: #ffffff;
+    box-shadow: 0 8px 22px rgba(20, 184, 166, 0.45);
+}
+
+.pos-fn-btn.fn-misc:hover i {
+    color: #ffffff;
+}
+
+/* Yazdır [F2] - Tam Genişlik Kraliyet Mavisi / İndigo */
+.pos-fn-btn.fn-print {
+    height: 46px;
+    flex-direction: row;
+    gap: 0.55rem;
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.24) 0%, rgba(37, 99, 235, 0.34) 100%);
+    border-color: rgba(96, 165, 250, 0.45);
+    color: #dbeafe;
+}
+
+.pos-fn-btn.fn-print i {
+    margin-bottom: 0;
+    color: #60a5fa;
+}
+
+.pos-fn-btn.fn-print:hover {
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    border-color: #93c5fd;
+    color: #ffffff;
+    box-shadow: 0 8px 24px rgba(59, 130, 246, 0.48);
+}
+
+.pos-fn-btn.fn-print:hover i {
+    color: #ffffff;
+}
+
+.pos-fn-btn.full-span {
+    grid-column: span 2;
+}
+
+/* SAĞ SEPET PANELİ (Dark Glassmorphism) */
+.pos-right-panel {
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(165deg, rgba(21, 31, 50, 0.92) 0%, rgba(11, 17, 32, 0.96) 100%);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(16px);
+    border-radius: 0.9rem;
+    overflow: hidden;
+}
+
+.pos-tabs-and-sim-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 0.85rem 0;
+    background: rgba(9, 13, 22, 0.65);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    flex-wrap: wrap;
+}
+
+.pos-sale-tabs {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.pos-sale-tab {
+    position: relative;
+    padding: 0.45rem 1rem;
+    background: rgba(30, 41, 59, 0.45);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-bottom: 2px solid transparent;
+    border-radius: 0.6rem 0.6rem 0 0;
+    color: #94a3b8;
+    font-size: 0.83rem;
+    font-weight: 700;
+    transition: all 0.22s var(--smooth-ease);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.pos-sale-tab:hover {
+    color: #f8fafc;
+    background: rgba(30, 41, 59, 0.8);
+}
+
+.pos-sale-tab.active {
+    color: #ffffff;
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.18) 0%, rgba(15, 23, 42, 0.9) 100%);
+    border-color: rgba(52, 211, 153, 0.35);
+    border-bottom: 2px solid #10b981;
+    box-shadow: 0 -4px 14px rgba(16, 185, 129, 0.15);
+}
+
+.pos-tab-count {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #ffffff;
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 0.06rem 0.45rem;
+    border-radius: 999px;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.4);
+}
+
+.pos-quick-sim-strip {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    overflow-x: auto;
+    margin-top: 0.5rem;
+    padding-bottom: 0.4rem;
+    max-width: 100%;
+}
+
+/* POS Hızlı Satış Butonları Yönetim / Seç & Sırala Butonu */
+.pos-star-config-btn {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(217, 119, 6, 0.32) 100%);
+    border: 1.5px solid rgba(251, 191, 36, 0.55);
+    color: #fcd34d;
+    border-radius: 999px;
+    padding: 0.22rem 0.78rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: 0 3px 12px rgba(245, 158, 11, 0.25);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.pos-star-config-btn::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+    transform: skewX(-25deg);
+    transition: left 0.55s ease;
+}
+
+.pos-star-config-btn:hover::after {
+    left: 140%;
+}
+
+.pos-star-config-btn:hover {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    border-color: #fef08a;
+    color: #0f172a;
+    transform: translateY(-2px) scale(1.04);
+    box-shadow: 0 6px 18px rgba(245, 158, 11, 0.5);
+}
+
+.pos-star-config-btn i {
+    color: #fbbf24;
+    font-size: 0.85rem;
+    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s ease;
+}
+
+.pos-star-config-btn:hover i {
+    color: #0f172a;
+    transform: rotate(72deg) scale(1.25);
+}
+
+.pos-star-config-btn:active {
+    transform: translateY(0) scale(0.96);
+}
+
+/* =========================================
+   KASA HIZLI BUTONLARI SEÇ & SIRALA MODALI (DARK GLASS THEME)
+   ========================================= */
+.qs-modal-card {
+    background: linear-gradient(155deg, rgba(15, 23, 42, 0.98) 0%, rgba(9, 13, 22, 0.99) 100%) !important;
+    border: 1.5px solid rgba(56, 189, 248, 0.32) !important;
+    border-radius: 1.15rem !important;
+    box-shadow: 0 25px 65px rgba(0, 0, 0, 0.8), 0 0 40px rgba(14, 165, 233, 0.16) !important;
+    backdrop-filter: blur(16px);
+    overflow: hidden;
+}
+
+.qs-modal-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    background: linear-gradient(90deg, rgba(14, 165, 233, 0.1) 0%, rgba(245, 158, 11, 0.08) 50%, rgba(15, 23, 42, 0.6) 100%);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16) !important;
+    padding: 0.95rem 1.25rem !important;
+}
+
+.qs-header-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    color: #fbbf24;
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.22) 0%, rgba(217, 119, 6, 0.34) 100%);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    box-shadow: 0 4px 15px rgba(245, 158, 11, 0.25);
+}
+
+.qs-modal-close-btn {
+    margin-left: auto !important;
+    flex-shrink: 0 !important;
+    width: 34px;
+    height: 34px;
+    border-radius: 0.65rem;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: rgba(30, 41, 59, 0.7);
+    color: #94a3b8;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.qs-modal-close-btn:hover {
+    background: rgba(239, 68, 68, 0.22);
+    border-color: #ef4444;
+    color: #ffffff;
+    transform: rotate(90deg) scale(1.08);
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35);
+}
+
+.qs-panel-box {
+    background: rgba(15, 23, 42, 0.62);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 0.95rem;
+    padding: 1.1rem;
+    min-height: 640px;
+    height: 640px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.qs-panel-box.qs-panel-selected {
+    border-color: rgba(245, 158, 11, 0.24);
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.7) 0%, rgba(9, 13, 22, 0.8) 100%);
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 1.15rem 1.15rem 1.35rem 1.15rem;
+}
+
+.qs-panel-box.qs-panel-selected::-webkit-scrollbar {
+    width: 5px;
+}
+
+.qs-panel-box.qs-panel-selected::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.qs-panel-box.qs-panel-selected::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.25);
+    border-radius: 4px;
+}
+
+.qs-panel-box.qs-panel-selected::-webkit-scrollbar-thumb:hover {
+    background: rgba(56, 189, 248, 0.45);
+}
+
+.qs-panel-title {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: #f8fafc;
+    letter-spacing: 0.01em;
+    display: inline-flex;
+    align-items: center;
+}
+
+.header-count-badge.badge-amber {
+    color: #fbbf24;
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(217, 119, 6, 0.28) 100%);
+    border-color: rgba(251, 191, 36, 0.45);
+    box-shadow: 0 2px 10px rgba(245, 158, 11, 0.2);
+}
+
+/* Modal İçi Özel Arama Kutusu */
+.qs-search-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.qs-search-icon {
+    position: absolute;
+    left: 0.78rem;
+    color: #38bdf8;
+    font-size: 0.88rem;
+    pointer-events: none;
+    transition: transform 0.22s ease, color 0.22s ease;
+    z-index: 2;
+}
+
+.qs-search-wrapper:focus-within .qs-search-icon {
+    color: #7dd3fc;
+    transform: scale(1.15);
+}
+
+.qs-search-clear {
+    position: absolute;
+    right: 0.55rem;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(148, 163, 184, 0.22);
+    color: #e2e8f0;
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    z-index: 2;
+}
+
+.qs-search-clear:hover {
+    background: #ef4444;
+    color: #ffffff;
+    transform: scale(1.15);
+}
+
+/* Sol Katalog Tablosu */
+.qs-table-scroll {
+    flex: 1;
+    overflow-y: auto;
+    border-radius: 0.75rem;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: rgba(9, 13, 22, 0.55);
+}
+
+.qs-catalog-table {
+    --bs-table-bg: transparent !important;
+    margin-bottom: 0;
+}
+
+.qs-catalog-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: linear-gradient(90deg, rgba(15, 23, 42, 0.98) 0%, rgba(30, 41, 59, 0.98) 100%) !important;
+    color: #38bdf8 !important;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    padding: 0.58rem 0.75rem;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.25) !important;
+}
+
+.qs-catalog-row {
+    border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+    transition: all 0.2s var(--smooth-ease);
+}
+
+.qs-catalog-row td {
+    padding: 0.55rem 0.75rem !important;
+    background: transparent !important;
+}
+
+.qs-catalog-row:hover {
+    background: rgba(30, 41, 59, 0.68) !important;
+}
+
+.qs-catalog-row.is-selected {
+    background: linear-gradient(90deg, rgba(16, 185, 129, 0.14) 0%, rgba(14, 165, 233, 0.05) 100%) !important;
+    box-shadow: inset 3px 0 0 #10b981;
+}
+
+.qs-barcode-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.45rem;
+    border-radius: 0.35rem;
+    font-family: monospace;
+    font-size: 0.72rem;
+    color: #93c5fd;
+    background: rgba(59, 130, 246, 0.12);
+    border: 1px solid rgba(59, 130, 246, 0.25);
+}
+
+.qs-cat-tag {
+    display: inline-block;
+    padding: 0.1rem 0.48rem;
+    border-radius: 0.35rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #cbd5e1;
+    background: rgba(148, 163, 184, 0.12);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.qs-stock-pill {
+    display: inline-block;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #34d399;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.32);
+}
+
+.qs-stock-pill.is-critical {
+    color: #fca5a5;
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(248, 113, 113, 0.4);
+}
+
+.qs-price-text {
+    font-weight: 800;
+    font-size: 0.85rem;
+    color: #34d399;
+    white-space: nowrap;
+}
+
+/* Katalog Seçim / Ekle Butonları ve Animasyonları */
+.qs-btn-add {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.32rem 0.78rem;
+    border-radius: 0.55rem;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #ffffff;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    border: 1px solid rgba(167, 243, 208, 0.45);
+    box-shadow: 0 3px 10px rgba(16, 185, 129, 0.28);
+    cursor: pointer;
+    transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.qs-btn-add i {
+    font-size: 0.82rem;
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.qs-btn-add:hover {
+    background: linear-gradient(135deg, #22c55e 0%, #047857 100%);
+    border-color: #86efac;
+    transform: translateY(-2px) scale(1.04);
+    box-shadow: 0 6px 16px rgba(16, 185, 129, 0.48);
+}
+
+.qs-btn-add:hover i {
+    transform: rotate(90deg) scale(1.2);
+}
+
+.qs-btn-add:active {
+    transform: translateY(0) scale(0.95);
+}
+
+.qs-btn-added {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 78px;
+    padding: 0.32rem 0.72rem;
+    border-radius: 0.55rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #34d399;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    cursor: pointer;
+    transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.qs-btn-added .state-hover {
+    display: none;
+}
+
+.qs-btn-added:hover {
+    color: #ffffff;
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    border-color: #fca5a5;
+    transform: translateY(-2px);
+    box-shadow: 0 5px 14px rgba(239, 68, 68, 0.42);
+}
+
+.qs-btn-added:hover .state-default {
+    display: none;
+}
+
+.qs-btn-added:hover .state-hover {
+    display: inline-flex;
+    align-items: center;
+}
+
+/* Sağ Panel: Bilgilendirme & Sıralama Kartları */
+.qs-hint-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.65rem;
+    font-size: 0.75rem;
+    color: #cbd5e1;
+    background: linear-gradient(90deg, rgba(14, 165, 233, 0.12) 0%, rgba(30, 41, 59, 0.5) 100%);
+    border: 1px solid rgba(56, 189, 248, 0.24);
+}
+
+.qs-selected-scroll {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.48rem;
+    padding-right: 0.25rem;
+}
+
+.quick-sort-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 41, 59, 0.75) 100%);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 0.7rem;
+    padding: 0.55rem 0.75rem;
+    animation: posRowSlideIn 0.2s var(--smooth-ease);
+    transition: all 0.22s var(--smooth-ease);
+}
+
+.quick-sort-card:hover {
+    border-color: rgba(56, 189, 248, 0.5);
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
+    transform: translateX(3px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 3px 0 0 #38bdf8;
+}
+
+.quick-sort-card .badge-order {
+    background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    border: 1px solid rgba(125, 211, 252, 0.5);
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 0.76rem;
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5rem;
+    flex-shrink: 0;
+    box-shadow: 0 3px 10px rgba(14, 165, 233, 0.35);
+}
+
+/* Sıralama Kartı Aksiyon Butonları (Yukarı, Aşağı, Sil) */
+.qs-ctrl-btn {
+    width: 31px;
+    height: 31px;
+    border-radius: 0.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    cursor: pointer;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    color: #cbd5e1;
+    transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.qs-ctrl-btn:disabled {
+    opacity: 0.28;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.qs-ctrl-btn.qs-btn-up:hover:not(:disabled) {
+    background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    border-color: #7dd3fc;
+    color: #ffffff;
+    transform: translateY(-2px) scale(1.06);
+    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.45);
+}
+
+.qs-ctrl-btn.qs-btn-down:hover:not(:disabled) {
+    background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    border-color: #7dd3fc;
+    color: #ffffff;
+    transform: translateY(2px) scale(1.06);
+    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.45);
+}
+
+.qs-ctrl-btn.qs-btn-del {
+    color: #fca5a5;
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.3);
+}
+
+.qs-ctrl-btn.qs-btn-del:hover {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    border-color: #fca5a5;
+    color: #ffffff;
+    transform: translateY(-2px) scale(1.08);
+    box-shadow: 0 5px 14px rgba(239, 68, 68, 0.48);
+}
+
+.qs-empty-selected {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2rem;
+    border-radius: 0.75rem;
+    border: 1.5px dashed rgba(148, 163, 184, 0.22);
+    background: rgba(9, 13, 22, 0.4);
+}
+
+.qs-empty-icon {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+    color: #fbbf24;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px dashed rgba(251, 191, 36, 0.4);
+    margin-bottom: 0.75rem;
+    box-shadow: 0 0 24px rgba(245, 158, 11, 0.18);
+}
+
+.qs-modal-footer {
+    background: rgba(9, 13, 22, 0.85);
+    border-top: 1px solid rgba(148, 163, 184, 0.16) !important;
+    padding: 0.85rem 1.25rem !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.sim-strip-label {
+    font-size: 0.73rem;
+    font-weight: 700;
+    color: #94a3b8;
+    white-space: nowrap;
+}
+
+.sim-chips-scroll {
+    display: flex;
+    align-items: center;
+    gap: 0.38rem;
+}
+
+.pos-sim-chip {
+    background: rgba(30, 41, 59, 0.78);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    color: #e2e8f0;
+    border-radius: 999px;
+    padding: 0.2rem 0.68rem;
+    font-size: 0.73rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: all 0.2s var(--smooth-ease);
+}
+
+.pos-sim-chip:hover {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.28) 0%, rgba(16, 185, 129, 0.28) 100%);
+    border-color: #38bdf8;
+    color: #ffffff;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.28);
+}
+
+.pos-sim-chip:active {
+    transform: translateY(0) scale(0.95);
+}
+
+/* Sepet Başlık Çubuğu & Tablo (SepetMarket Emerald-Cyan Teması) */
+.pos-basket-table-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.pos-basket-header-bar {
+    display: grid;
+    grid-template-columns: 42px 1fr 120px 135px 135px;
+    align-items: center;
+    padding: 0.6rem 1rem;
+    background: linear-gradient(90deg, rgba(14, 165, 233, 0.16) 0%, rgba(16, 185, 129, 0.18) 50%, rgba(14, 165, 233, 0.16) 100%);
+    border-bottom: 1px solid rgba(52, 211, 153, 0.28);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #38bdf8;
+}
+
+.pos-basket-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.5rem 0.65rem;
+}
+
+@keyframes posRowSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.pos-basket-row {
+    display: grid;
+    grid-template-columns: 42px 1fr 120px 135px 135px;
+    align-items: center;
+    padding: 0.65rem 0.75rem;
+    margin-bottom: 0.38rem;
+    border-radius: 0.65rem;
+    background: rgba(15, 23, 42, 0.68);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    cursor: pointer;
+    animation: posRowSlideIn 0.2s var(--smooth-ease);
+    transition: all 0.2s var(--smooth-ease);
+}
+
+.pos-basket-row:hover {
+    background: rgba(30, 41, 59, 0.85);
+    border-color: rgba(56, 189, 248, 0.35);
+    transform: translateX(2px);
+}
+
+.pos-basket-row.selected {
+    background: linear-gradient(90deg, rgba(16, 185, 129, 0.16) 0%, rgba(14, 165, 233, 0.1) 100%);
+    border-color: rgba(52, 211, 153, 0.55);
+    box-shadow: inset 4px 0 0 #10b981, 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.pos-row-qty-ctrl {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(9, 13, 22, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 0.5rem;
+    overflow: hidden;
+}
+
+.qty-step-btn {
+    width: 30px;
+    height: 30px;
+    background: rgba(30, 41, 59, 0.85);
+    border: none;
+    color: #e2e8f0;
+    font-weight: 800;
+    line-height: 1;
+    transition: all 0.18s ease;
+}
+
+.qty-step-btn:hover {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #ffffff;
+}
+
+.qty-val {
+    min-width: 36px;
+    text-align: center;
+    font-weight: 800;
+    font-size: 0.88rem;
+    color: #ffffff;
+}
+
+.pos-empty-basket {
+    height: 100%;
+    min-height: 280px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2rem;
+}
+
+.pos-empty-icon {
+    width: 74px;
+    height: 74px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(14, 165, 233, 0.14) 100%);
+    border: 1px dashed rgba(52, 211, 153, 0.45);
+    color: #34d399;
+    font-size: 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.9rem;
+    box-shadow: 0 0 28px rgba(16, 185, 129, 0.18);
+}
+
+.pos-basket-footer {
+    padding: 0.6rem 1.1rem;
+    background: rgba(9, 13, 22, 0.85);
+    border-top: 1px solid rgba(148, 163, 184, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.8rem;
+}
+
+/* =========================================
+   POS CARİ / VERESİYE MÜŞTERİ SEÇİMİ VE ÖZET KARTLARI
+   ========================================= */
+.pos-cari-active-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    padding: 0.42rem 0.65rem;
+    border-radius: 0.65rem;
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(15, 23, 42, 0.85) 100%);
+    border: 1px dashed rgba(251, 191, 36, 0.45);
+    cursor: pointer;
+    transition: all 0.22s var(--smooth-ease);
+}
+
+.pos-cari-active-bar.has-customer {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.18) 0%, rgba(16, 185, 129, 0.18) 100%);
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.2);
+}
+
+.pos-cari-active-bar:hover {
+    transform: translateY(-1px);
+    border-color: #38bdf8;
+    box-shadow: 0 6px 16px rgba(14, 165, 233, 0.3);
+}
+
+.pos-cari-change-badge {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #38bdf8;
+    background: rgba(14, 165, 233, 0.15);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 0.15rem 0.48rem;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.pos-new-cari-form {
+    background: linear-gradient(145deg, rgba(14, 165, 233, 0.1) 0%, rgba(15, 23, 42, 0.9) 100%);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 0.8rem;
+    padding: 0.85rem;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    animation: posRowSlideIn 0.2s var(--smooth-ease);
+}
+
+.pos-cari-summary-card {
+    background: rgba(9, 13, 22, 0.72);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 0.85rem;
+    padding: 0.9rem 1rem;
+    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.pos-cari-detail-note {
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-left: 3px solid #f59e0b;
+    border-radius: 0.6rem;
+    padding: 0.45rem 0.75rem;
+    line-height: 1.4;
+}
+
+.pos-cari-detail-note-empty {
+    border-left-color: rgba(255, 255, 255, 0.15);
+    background: rgba(15, 23, 42, 0.35);
+}
+
+.pos-cari-collect-box {
+    background: linear-gradient(145deg, rgba(16, 185, 129, 0.1) 0%, rgba(15, 23, 42, 0.85) 100%);
+    border: 1px solid rgba(52, 211, 153, 0.3);
+    border-radius: 0.85rem;
+    padding: 0.85rem 1rem;
+}
+
+/* Cari Tahsilat Girişi ve Aksiyon Butonları */
+.pos-cari-input-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.pos-cari-input-wrap {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.pos-cari-input-symbol {
+    position: absolute;
+    left: 0.75rem;
+    color: #94a3b8;
+    font-weight: 700;
+    font-size: 0.85rem;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.pos-cari-amount-input {
+    width: 100%;
+    padding: 0.42rem 0.65rem 0.42rem 1.75rem;
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 0.6rem;
+    color: #f8fafc;
+    font-size: 0.88rem;
+    font-weight: 700;
+    outline: none;
+    transition: all 0.2s ease;
+}
+
+.pos-cari-amount-input:focus {
+    background: rgba(15, 23, 42, 0.95);
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+}
+
+.pos-cari-amount-input:disabled {
+    opacity: 0.45;
+    background: rgba(15, 23, 42, 0.4);
+    cursor: not-allowed;
+}
+
+/* "Tamamı" Butonu - Neon Cyan Dark Glass */
+.pos-cari-btn-all {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.42rem 0.8rem;
+    border-radius: 0.6rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #38bdf8;
+    background: rgba(14, 165, 233, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.15);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.pos-cari-btn-all i {
+    font-size: 0.82rem;
+    color: #7dd3fc;
+    transition: transform 0.25s ease;
+}
+
+.pos-cari-btn-all:hover:not(:disabled) {
+    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+    border-color: #7dd3fc;
+    color: #ffffff;
+    transform: translateY(-2px);
+    box-shadow: 0 5px 14px rgba(14, 165, 233, 0.4);
+}
+
+.pos-cari-btn-all:hover:not(:disabled) i {
+    color: #ffffff;
+    transform: scale(1.15);
+}
+
+.pos-cari-btn-all:active:not(:disabled) {
+    transform: translateY(0) scale(0.96);
+}
+
+.pos-cari-btn-all:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+/* "Tahsilat Al" Butonu - Emerald Gradient */
+.pos-cari-btn-collect {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.42rem 0.95rem;
+    border-radius: 0.6rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #ffffff;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    border: 1px solid rgba(167, 243, 208, 0.45);
+    box-shadow: 0 3px 12px rgba(16, 185, 129, 0.3);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.pos-cari-btn-collect i {
+    font-size: 0.84rem;
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.pos-cari-btn-collect:hover:not(:disabled) {
+    background: linear-gradient(135deg, #22c55e 0%, #047857 100%);
+    border-color: #86efac;
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.5);
+}
+
+.pos-cari-btn-collect:hover:not(:disabled) i {
+    transform: rotate(90deg) scale(1.15);
+}
+
+.pos-cari-btn-collect:active:not(:disabled) {
+    transform: translateY(0) scale(0.96);
+}
+
+.pos-cari-btn-collect:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+/* =========================================================================
+   DİNAMİK ÇOKLU PARÇALI TAHSİLAT & ADIM ADIM POS (PAYMENT SPLITTER) STİLLERİ
+   ========================================================================= */
+.pos-split-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.65rem;
+}
+
+.pos-split-kpi-box {
+    background: rgba(9, 13, 22, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 0.8rem;
+    padding: 0.65rem 0.9rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+}
+
+.pos-split-kpi-box.kpi-total {
+    border-top: 3px solid #38bdf8;
+}
+.pos-split-kpi-box.kpi-paid {
+    border-top: 3px solid #10b981;
+    background: linear-gradient(145deg, rgba(16, 185, 129, 0.08) 0%, rgba(9, 13, 22, 0.82) 100%);
+}
+.pos-split-kpi-box.kpi-remaining {
+    border-top: 3px solid #f59e0b;
+    background: linear-gradient(145deg, rgba(245, 158, 11, 0.08) 0%, rgba(9, 13, 22, 0.82) 100%);
+}
+.pos-split-kpi-box.kpi-remaining.is-balanced {
+    border-top-color: #10b981;
+    background: linear-gradient(145deg, rgba(16, 185, 129, 0.14) 0%, rgba(9, 13, 22, 0.85) 100%);
+}
+.pos-split-kpi-box.kpi-remaining.is-over {
+    border-top-color: #ef4444;
+    background: linear-gradient(145deg, rgba(239, 68, 68, 0.14) 0%, rgba(9, 13, 22, 0.85) 100%);
+}
+
+.pos-split-kpi-box .kpi-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #94a3b8;
+    text-transform: uppercase;
+    margin-bottom: 0.15rem;
+}
+
+.pos-split-kpi-box .kpi-val {
+    font-size: 1.28rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.pos-split-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.55rem 0.75rem;
+    background: rgba(15, 23, 42, 0.68);
+    border: 1px solid rgba(148, 163, 184, 0.15);
+    border-radius: 0.75rem;
+}
+
+.pos-split-tool-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #e2e8f0;
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 0.5rem;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.pos-split-tool-btn:hover {
+    background: rgba(51, 65, 85, 0.95);
+    color: #ffffff;
+    border-color: #38bdf8;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 10px rgba(14, 165, 233, 0.2);
+}
+
+.pos-split-add-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0.3rem 0.68rem;
+    font-size: 0.74rem;
+    font-weight: 700;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.pos-split-add-pill.pill-card {
+    color: #38bdf8;
+    background: rgba(14, 165, 233, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+}
+.pos-split-add-pill.pill-card:hover {
+    background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+    color: #ffffff;
+    border-color: #38bdf8;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.35);
+}
+
+.pos-split-add-pill.pill-cash {
+    color: #34d399;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.38);
+}
+.pos-split-add-pill.pill-cash:hover {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #ffffff;
+    border-color: #34d399;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+}
+
+.pos-split-add-pill.pill-meal {
+    color: #fbbf24;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.38);
+}
+.pos-split-add-pill.pill-meal:hover {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: #ffffff;
+    border-color: #fbbf24;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+}
+
+.pos-split-add-pill.pill-credit {
+    color: #c084fc;
+    background: rgba(168, 85, 247, 0.14);
+    border: 1px solid rgba(192, 132, 252, 0.38);
+}
+.pos-split-add-pill.pill-credit:hover {
+    background: linear-gradient(135deg, #9333ea 0%, #7e22ce 100%);
+    color: #ffffff;
+    border-color: #c084fc;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(168, 85, 247, 0.35);
+}
+
+.pos-split-items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    max-height: 310px;
+    overflow-y: auto;
+    padding-right: 0.25rem;
+}
+
+.pos-split-items-list::-webkit-scrollbar {
+    width: 5px;
+}
+.pos-split-items-list::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.25);
+    border-radius: 4px;
+}
+
+/* Adım Adım Tahsilat Satır Kartı */
+.pos-split-step-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.7rem 0.85rem;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-left: 4px solid #38bdf8;
+    border-radius: 0.8rem;
+    transition: all 0.22s ease;
+    position: relative;
+}
+
+.pos-split-step-card.type-card {
+    border-left-color: #38bdf8;
+}
+.pos-split-step-card.type-cash {
+    border-left-color: #10b981;
+}
+.pos-split-step-card.type-meal {
+    border-left-color: #f59e0b;
+}
+.pos-split-step-card.type-credit {
+    border-left-color: #a855f7;
+}
+
+.pos-split-step-card.is-next-step {
+    border-color: rgba(56, 189, 248, 0.45);
+    box-shadow: 0 4px 16px rgba(14, 165, 233, 0.14);
+}
+
+.pos-split-step-card.is-processing {
+    border-color: #38bdf8 !important;
+    background: linear-gradient(90deg, rgba(14, 165, 233, 0.16) 0%, rgba(15, 23, 42, 0.9) 100%);
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.28);
+}
+
+.pos-split-step-card.is-approved {
+    border-color: rgba(16, 185, 129, 0.45) !important;
+    border-left-color: #10b981 !important;
+    background: linear-gradient(90deg, rgba(16, 185, 129, 0.12) 0%, rgba(9, 13, 22, 0.88) 100%);
+}
+
+.split-step-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.split-step-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0.22rem 0.55rem;
+    border-radius: 0.45rem;
+    font-size: 0.72rem;
+    font-weight: 800;
+    background: rgba(30, 41, 59, 0.9);
+    color: #94a3b8;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    white-space: nowrap;
+}
+
+.pos-split-step-card.is-next-step .split-step-badge {
+    background: rgba(14, 165, 233, 0.2);
+    color: #38bdf8;
+    border-color: rgba(56, 189, 248, 0.45);
+}
+
+.pos-split-step-card.is-approved .split-step-badge {
+    background: rgba(16, 185, 129, 0.22);
+    color: #34d399;
+    border-color: rgba(52, 211, 153, 0.5);
+}
+
+/* Tek Tıkla Ödeme Tipi Seçici Sekmeler */
+.split-type-switcher {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(9, 13, 22, 0.75);
+    padding: 0.18rem;
+    border-radius: 0.55rem;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    gap: 0.2rem;
+}
+
+.split-type-btn {
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 0.73rem;
+    font-weight: 700;
+    padding: 0.24rem 0.58rem;
+    border-radius: 0.4rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+}
+
+.split-type-btn:hover:not(:disabled) {
+    color: #f8fafc;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.split-type-btn.active.t-card {
+    background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.35);
+}
+
+.split-type-btn.active.t-cash {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35);
+}
+
+.split-type-btn.active.t-meal {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
+}
+
+.split-type-btn.active.t-credit {
+    background: linear-gradient(135deg, #9333ea 0%, #7e22ce 100%);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(168, 85, 247, 0.35);
+}
+
+.split-type-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.split-step-bottom {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+}
+
+.pos-split-col-note {
+    flex: 1;
+    min-width: 140px;
+}
+
+.pos-split-note-input {
+    background-color: rgba(9, 13, 22, 0.65) !important;
+    color: #e2e8f0 !important;
+    border: 1px solid rgba(148, 163, 184, 0.2) !important;
+    font-size: 0.77rem !important;
+    border-radius: 0.5rem !important;
+    height: 34px;
+}
+
+.pos-split-note-input:focus {
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2) !important;
+}
+
+.pos-split-col-amount {
+    width: 150px;
+    flex-shrink: 0;
+}
+
+.pos-split-amount-input {
+    background-color: rgba(30, 41, 59, 0.92) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(148, 163, 184, 0.3) !important;
+    font-size: 0.92rem !important;
+    font-weight: 800 !important;
+    border-radius: 0 0.5rem 0.5rem 0 !important;
+    text-align: right;
+    height: 34px;
+}
+
+.pos-split-amount-input:focus {
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22) !important;
+}
+
+.pos-split-amount-input:disabled {
+    background-color: rgba(15, 23, 42, 0.5) !important;
+    color: #34d399 !important;
+    border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+/* Satır İçi POS'a Gönder / Tahsil Et Butonları */
+.split-pos-send-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.38rem;
+    height: 34px;
+    padding: 0 0.85rem;
+    border-radius: 0.55rem;
+    font-size: 0.76rem;
+    font-weight: 800;
+    border: 1px solid transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.split-pos-send-btn.btn-send-card {
+    background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+    color: #ffffff;
+    border-color: rgba(125, 211, 252, 0.45);
+    box-shadow: 0 3px 10px rgba(14, 165, 233, 0.3);
+}
+.split-pos-send-btn.btn-send-card:hover:not(:disabled) {
+    background: linear-gradient(135deg, #0ea5e9 0%, #1d4ed8 100%);
+    transform: translateY(-1px) scale(1.02);
+    box-shadow: 0 5px 15px rgba(14, 165, 233, 0.48);
+}
+
+.split-pos-send-btn.btn-send-cash {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #ffffff;
+    border-color: rgba(167, 243, 208, 0.45);
+    box-shadow: 0 3px 10px rgba(16, 185, 129, 0.3);
+}
+.split-pos-send-btn.btn-send-cash:hover:not(:disabled) {
+    background: linear-gradient(135deg, #22c55e 0%, #047857 100%);
+    transform: translateY(-1px) scale(1.02);
+    box-shadow: 0 5px 15px rgba(16, 185, 129, 0.48);
+}
+
+.split-pos-send-btn.btn-send-meal {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: #ffffff;
+    border-color: rgba(253, 230, 138, 0.45);
+    box-shadow: 0 3px 10px rgba(245, 158, 11, 0.3);
+}
+.split-pos-send-btn.btn-send-meal:hover:not(:disabled) {
+    background: linear-gradient(135deg, #fbbf24 0%, #b45309 100%);
+    transform: translateY(-1px) scale(1.02);
+}
+
+.split-pos-send-btn.btn-send-credit {
+    background: linear-gradient(135deg, #9333ea 0%, #7e22ce 100%);
+    color: #ffffff;
+    border-color: rgba(233, 213, 255, 0.45);
+    box-shadow: 0 3px 10px rgba(168, 85, 247, 0.3);
+}
+.split-pos-send-btn.btn-send-credit:hover:not(:disabled) {
+    background: linear-gradient(135deg, #a855f7 0%, #6b21a8 100%);
+    transform: translateY(-1px) scale(1.02);
+}
+
+.split-pos-send-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.split-approved-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 34px;
+    padding: 0 0.75rem;
+    border-radius: 0.55rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: #34d399;
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    white-space: nowrap;
+}
+
+.pos-split-fill-btn {
+    height: 34px;
+    padding: 0 0.55rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #38bdf8;
+    background: rgba(14, 165, 233, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 0.5rem;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+}
+
+.pos-split-fill-btn:hover:not(:disabled) {
+    background: #0284c7;
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+.pos-split-delete-btn {
+    width: 34px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    color: #f87171;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    border-radius: 0.5rem;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.pos-split-delete-btn:hover:not(:disabled) {
+    background: #ef4444;
+    color: #ffffff;
+    transform: scale(1.06);
+}
+
+.pos-split-summary-box {
+    background: rgba(9, 13, 22, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 0.75rem;
+    padding: 0.65rem 0.95rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* ECR-POS Donanım Durum Barı */
+.pos-ecr-terminal-bar {
+    background: linear-gradient(135deg, #071018 0%, #0f172a 100%);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 0.8rem;
+    padding: 0.75rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    transition: all 0.25s ease;
+}
+
+.pos-ecr-terminal-bar.ecr-busy {
+    border-color: #38bdf8;
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
+}
+
+.pos-ecr-terminal-bar.ecr-success {
+    border-color: #10b981;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, #090d16 100%);
+}
+
+.pos-ecr-icon-box {
+    width: 44px;
+    height: 44px;
+    border-radius: 0.7rem;
+    background: rgba(14, 165, 233, 0.15);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: #38bdf8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    flex-shrink: 0;
+}
+
+/* 80mm Termal Bilgi Fişi Kağıt Tasarımı */
+.thermal-receipt-paper {
+    background: #fffdf9;
+    color: #111827;
+    font-family: "Courier New", Courier, monospace;
+    padding: 1.1rem 1rem;
+    border-radius: 0.35rem;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.45);
+}
+
+.receipt-divider {
+    border-top: 1px dashed #374151;
+    margin: 0.5rem 0;
+}
+
+.receipt-items-table th {
+    border-bottom: 1px solid #111827;
+    padding-bottom: 3px;
+}
+
+.receipt-items-table td {
+    padding: 3px 0;
+    vertical-align: top;
+}
+
+@media (max-width: 991.98px) {
+    .pos-fullscreen-main {
+        height: auto;
+        min-height: 100vh;
+        overflow: auto;
+    }
+    .pos-terminal-shell {
+        height: auto;
+        min-height: 100vh;
+    }
+    .pos-main-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Yazıcı Çıktısı (window.print) İçin Sadece 80mm Fişi Yazdır */
+@media print {
+    body * {
+        visibility: hidden !important;
+    }
+    #printableThermalReceipt,
+    #printableThermalReceipt * {
+        visibility: visible !important;
+    }
+    #printableThermalReceipt {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 80mm;
+        box-shadow: none !important;
+        background: #ffffff !important;
+        color: #000000 !important;
     }
 }

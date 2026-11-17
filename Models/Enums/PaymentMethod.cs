@@ -11,6 +11,12 @@ public enum PaymentMethod
     CreditCard = 2,
 
     [Display(Name = "Parçalı Ödeme (Nakit + Kart)")]
-    Split = 3
+    Split = 3,
+
+    [Display(Name = "Yemek Kartı")]
+    MealCard = 4,
+
+    [Display(Name = "Cari / Açık Hesap")]
+    CreditAccount = 5
 }
 
