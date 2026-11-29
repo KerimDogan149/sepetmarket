@@ -40,13 +40,13 @@
                             {
                                 if (selectedProductId == p.Id)
                                 {
-                                    <option value="@p.Id" data-barcode="@p.Barcode" data-stock="@p.StockQuantity" data-unit="@p.Unit" data-cost="@p.PurchasePrice.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" selected>
+                                    <option value="@p.Id" data-barcode="@p.Barcode" data-stock="@p.StockQuantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)" data-unit="@p.Unit" data-cost="@p.PurchasePrice.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" selected>
                                         @p.Name
                                     </option>
                                 }
                                 else
                                 {
-                                    <option value="@p.Id" data-barcode="@p.Barcode" data-stock="@p.StockQuantity" data-unit="@p.Unit" data-cost="@p.PurchasePrice.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">
+                                    <option value="@p.Id" data-barcode="@p.Barcode" data-stock="@p.StockQuantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)" data-unit="@p.Unit" data-cost="@p.PurchasePrice.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">
                                         @p.Name
                                     </option>
                                 }
@@ -82,7 +82,7 @@
                     <div class="row g-3 mb-3">
                         <div id="quantityCol" class="col-sm-6">
                             <label id="quantityLabel" class="form-label small fw-semibold text-secondary">Eklenecek Miktar *</label>
-                            <input type="number" name="quantity" id="quantityInput" class="form-control fw-bold text-white" min="1" value="10" required />
+                            <input type="text" inputmode="decimal" name="quantity" id="quantityInput" class="form-control fw-bold text-white" value="10" placeholder="Örn: 10 veya 2,5" required />
                         </div>
 
                         <!-- Birim Alış Maliyeti Yalnızca Mal Alımında (Purchase) Gösterilir -->
@@ -155,9 +155,9 @@
                                             </a>
                                         </td>
                                         <td class="text-center">
-                                            <span class="badge bg-danger">@cp.StockQuantity @cp.Unit</span>
+                                            <span class="badge bg-danger">@cp.StockQuantity.ToString("0.###") @cp.Unit</span>
                                         </td>
-                                        <td class="text-center text-secondary">@cp.CriticalStockLevel @cp.Unit</td>
+                                        <td class="text-center text-secondary">@cp.CriticalStockLevel.ToString("0.###") @cp.Unit</td>
                                         <td class="text-end pe-4">
                                             <button type="button" class="btn-quick-select"
                                                     onclick="selectProductForStock(@cp.Id)"
@@ -253,10 +253,10 @@
                                         }
                                     </td>
                                     <td class="text-center fw-bold @(isPositive ? "text-success" : "text-danger")">
-                                        @mov.PreviousStock <i class="bi bi-arrow-right mx-1"></i> @mov.NewStock
+                                        @mov.PreviousStock.ToString("0.###") <i class="bi bi-arrow-right mx-1"></i> @mov.NewStock.ToString("0.###")
                                     </td>
                                     <td class="text-center">
-                                        <span class="badge bg-secondary bg-opacity-25 text-white">@mov.NewStock</span>
+                                        <span class="badge bg-secondary bg-opacity-25 text-white">@mov.NewStock.ToString("0.###")</span>
                                     </td>
                                     <td class="pe-4 text-secondary text-truncate" style="max-width: 150px;" title="@mov.Note">
                                         @mov.Note
@@ -393,7 +393,7 @@
             const opt = document.querySelector(`#productSelect option[value="${productId}"]`);
             if (opt) {
                 const barcode = opt.dataset.barcode || '-';
-                const stock = parseInt(opt.dataset.stock, 10) || 0;
+                const stock = parseFloat(opt.dataset.stock) || 0;
                 const unit = opt.dataset.unit || 'Adet';
                 const cost = opt.dataset.cost || '';
 

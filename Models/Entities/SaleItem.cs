@@ -24,7 +24,8 @@ public class SaleItem : BaseEntity
     [MaxLength(50)]
     public string Barcode { get; set; } = string.Empty;
 
-    public int Quantity { get; set; }
+    [Column(TypeName = "decimal(18,3)")]
+    public decimal Quantity { get; set; }
 
     /// <summary>
     /// Satış anındaki birim alış maliyeti.

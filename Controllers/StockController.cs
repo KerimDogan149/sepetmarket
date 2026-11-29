@@ -54,10 +54,12 @@ public class StockController : Controller
     public async Task<IActionResult> AddMovement(
         int productId,
         StockMovementType movementType,
-        int quantity,
+        decimal quantity,
         decimal? unitCost,
         string? note)
     {
+        quantity = Math.Round(quantity, 3);
+
         if (movementType != StockMovementType.Adjustment && quantity <= 0)
         {
             TempData["Error"] = "İşlem miktarı 0'dan büyük olmalıdır.";
@@ -77,24 +79,24 @@ public class StockController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        int previousStock = product.StockQuantity;
-        int newStock = previousStock;
+        decimal previousStock = product.StockQuantity;
+        decimal newStock = previousStock;
 
         switch (movementType)
         {
             case StockMovementType.Purchase:
             case StockMovementType.Return:
-                newStock = previousStock + quantity;
+                newStock = Math.Round(previousStock + quantity, 3);
                 break;
 
             case StockMovementType.Waste:
             case StockMovementType.Sale:
                 if (previousStock < quantity)
                 {
-                    TempData["Error"] = $"Yetersiz stok! '{product.Name}' için mevcut stok {previousStock} {product.Unit}.";
+                    TempData["Error"] = $"Yetersiz stok! '{product.Name}' için mevcut stok {previousStock:0.###} {product.Unit}.";
                     return RedirectToAction(nameof(Index), new { productId });
                 }
-                newStock = previousStock - quantity;
+                newStock = Math.Round(previousStock - quantity, 3);
                 break;
 
             case StockMovementType.Adjustment:
@@ -184,7 +186,7 @@ public class StockController : Controller
         _context.StockMovements.Add(movement);
         await _context.SaveChangesAsync();
 
-        TempData["Success"] = $"'{product.Name}' stoğu güncellendi ({previousStock} -> {newStock} {product.Unit}){costMessage}{activeStatusNote}.";
+        TempData["Success"] = $"'{product.Name}' stoğu güncellendi ({previousStock:0.###} -> {newStock:0.###} {product.Unit}){costMessage}{activeStatusNote}.";
         return RedirectToAction(nameof(Index));
     }
 

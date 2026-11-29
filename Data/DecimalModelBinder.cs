@@ -49,7 +49,7 @@ public class DecimalModelBinder : IModelBinder
 
         if (decimal.TryParse(str, NumberStyles.Any, CultureInfo.InvariantCulture, out var result))
         {
-            bindingContext.Result = ModelBindingResult.Success(Math.Round(result, 2));
+            bindingContext.Result = ModelBindingResult.Success(Math.Round(result, 3));
         }
         else
         {

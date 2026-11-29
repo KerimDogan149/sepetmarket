@@ -27,7 +27,7 @@ public class CategoriesController : Controller
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
-            query = query.Where(c => c.Name.Contains(term) || (c.Description != null && c.Description.Contains(term)));
+            query = query.Where(c => c.Name.Contains(term));
         }
 
         if (status.HasValue)

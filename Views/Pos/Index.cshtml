@@ -15,6 +15,7 @@
         stockQuantity = p.StockQuantity,
         criticalStockLevel = p.CriticalStockLevel,
         unit = p.Unit,
+        isWeighable = p.IsWeighable,
         isActive = p.IsActive,
         isQuickSale = p.IsQuickSale,
         quickSaleOrder = p.QuickSaleOrder
@@ -30,6 +31,54 @@
         totalPaid = c.TotalPaid,
         creditLimit = c.CreditLimit,
         note = c.Note ?? ""
+    }));
+
+    var jsonCaseOpts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+    var recentSalesJson = JsonSerializer.Serialize(Model.RecentSales.Select(rs =>
+    {
+        List<SepetMarket.Models.ViewModels.PosSplitPaymentItemDto>? parsedSplits = null;
+        if (!string.IsNullOrWhiteSpace(rs.SplitDetails))
+        {
+            try { parsedSplits = JsonSerializer.Deserialize<List<SepetMarket.Models.ViewModels.PosSplitPaymentItemDto>>(rs.SplitDetails, jsonCaseOpts); }
+            catch { }
+        }
+        return new
+        {
+            saleId = rs.Id,
+            receiptNo = rs.ReceiptNo,
+            saleDate = rs.SaleDate.ToString("dd.MM.yyyy HH:mm"),
+            cashier = rs.AppUser?.FullName ?? rs.AppUser?.UserName ?? Model.CashierName,
+            paymentMethod = (int)rs.PaymentMethod,
+            subTotal = rs.SubTotal,
+            discountAmount = rs.DiscountAmount,
+            totalAmount = rs.TotalAmount,
+            cashPaid = rs.CashPaid,
+            cardPaid = rs.CardPaid,
+            customerId = rs.CustomerId,
+            customerName = rs.Customer?.FullName ?? "",
+            customerPhone = rs.Customer?.Phone ?? "",
+            isCancelled = rs.IsCancelled,
+            cancelledAt = rs.CancelledAt?.ToString("dd.MM.yyyy HH:mm") ?? "",
+            cancelReason = rs.CancelReason ?? "",
+            splitDetails = parsedSplits?.Select(sp => new
+            {
+                type = sp.Type,
+                title = sp.Title,
+                amount = sp.Amount,
+                note = sp.Note ?? "",
+                approvalCode = sp.ApprovalCode ?? ""
+            }).ToList(),
+            items = rs.SaleItems.Select(si => new
+            {
+                productId = si.ProductId,
+                barcode = si.Barcode,
+                productName = si.ProductName,
+                quantity = si.Quantity,
+                unitPrice = si.UnitPrice,
+                taxRate = si.TaxRate,
+                lineTotal = si.LineTotal
+            }).ToList()
+        };
     }));
 }
 
@@ -77,9 +126,9 @@
 
         <!-- Sağ: Çevre Birimleri / Donanım Simülatör Çubuğu -->
         <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
-            <button type="button" class="pos-hw-pill hw-ready" onclick="openScaleModal()" title="Dijital Terazi / Tartı Simülatörü (Gramajlı Ürün Tartımı)">
-                <span class="hw-dot"></span>
-                <i class="bi bi-speedometer"></i>
+            <button type="button" class="pos-hw-pill hw-ready" id="hwScalePillBtn" onclick="openScaleModal()" title="Dijital Terazi & Tartılı Satış (RS232 / USB)">
+                <span class="hw-dot" id="hwScaleDot"></span>
+                <i class="bi bi-speedometer2"></i>
                 <span class="d-none d-xl-inline">Terazi:</span>
                 <strong id="hwScaleWeightText">0.000 kg</strong>
             </button>
@@ -117,12 +166,13 @@
             <!-- 1. Genel Toplam Göstergesi -->
             <div class="pos-total-card">
                 <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span id="posDeliveryBadge" class="badge bg-warning text-dark d-none">
-                        <i class="bi bi-box2-heart-fill me-1"></i>PAKET SERVİS
-                    </span>
-                    <span id="posDiscountBadge" class="badge bg-danger bg-opacity-75 d-none ms-auto">
-                        İndirim: -0,00 ₺
-                    </span>
+                    <div id="posDiscountBadge" class="pos-discount-pill d-none ms-auto">
+                        <i class="bi bi-tag-fill me-1" style="font-size: 0.72rem; color: #fca5a5;"></i>
+                        <span id="posDiscountAmountText">İndirim: -0,00 ₺</span>
+                        <button type="button" class="pos-discount-cancel-btn" onclick="clearBasketDiscount(event)" title="İndirimi İptal Et">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
                 </div>
                 <div class="pos-total-amount-row">
                     <span id="posGrandTotalText" class="pos-grand-total-digits">0,00</span>
@@ -130,14 +180,14 @@
                 </div>
             </div>
 
-            <!-- 2. Barkod Okutma / Ürün Arama Satırı -->
+            <!-- 2. Barkod Okutma Satırı -->
             <div class="pos-barcode-row">
                 <div class="pos-barcode-capsule">
                     <i class="bi bi-upc-scan pos-barcode-icon"></i>
-                    <input type="text" id="posBarcodeInput" class="pos-barcode-input"
-                           placeholder="Barkod okutun veya ürün arayın..." autocomplete="off" autofocus />
+                    <input type="text" inputmode="numeric" id="posBarcodeInput" class="pos-barcode-input"
+                           placeholder="Barkod okutunuz..." autocomplete="off" autofocus />
                 </div>
-                <button type="button" class="pos-barcode-search-btn" onclick="handleBarcodeOrSearch()" title="Ürün Ara veya Rehberi Aç">
+                <button type="button" class="pos-barcode-search-btn" onclick="handleBarcodeOrSearch()" title="Barkodu Sorgula ve Sepete Ekle [Enter]">
                     <i class="bi bi-search"></i>
                 </button>
             </div>
@@ -223,17 +273,12 @@
                 </div>
             </div>
 
-            <!-- 6. Fonksiyon Tuşları (Satış Yap, Paket Servis, İade, İndirim, Fiyat Gör, Muhtelif, Yazdır) -->
+            <!-- 6. Fonksiyon Tuşları (Satış Yap, İade, İndirim, Fiyat Gör, Muhtelif, Yazdır) -->
             <div class="pos-fn-buttons-grid">
-                <button type="button" class="pos-fn-btn fn-sale" onclick="initiateSaleCheckout()" id="btnCompleteSale">
+                <button type="button" class="pos-fn-btn fn-sale full-span" onclick="initiateSaleCheckout()" id="btnCompleteSale">
                     <span class="fn-kbd">F1</span>
                     <i class="bi bi-check2-circle"></i>
                     <span>Satış Yap</span>
-                </button>
-                <button type="button" class="pos-fn-btn fn-delivery" onclick="openDeliveryModal()">
-                    <span class="fn-kbd">F4</span>
-                    <i class="bi bi-box-seam-fill"></i>
-                    <span>Paket Servis</span>
                 </button>
 
                 <button type="button" class="pos-fn-btn fn-return" onclick="openRefundModal()">
@@ -258,10 +303,11 @@
                     <span>Muhtelif</span>
                 </button>
 
-                <button type="button" class="pos-fn-btn fn-print full-span" onclick="printCurrentOrLastReceipt()">
+                <button type="button" class="pos-fn-btn fn-print full-span" onclick="printCurrentOrLastReceipt()"
+                        title="En son tamamlanan satışın bilgi fişini yazdırır (Sepette ürün varsa önizleme fişi yazdırır)">
                     <span class="fn-kbd">F2</span>
                     <i class="bi bi-printer-fill"></i>
-                    <span>Bilgi Fişi Yazdır</span>
+                    <span>Son Satışın Bilgi Fişini Yazdır</span>
                 </button>
             </div>
         </aside>
@@ -372,17 +418,18 @@
         <div class="modal-content dark-panel-card border-secondary">
             <div class="modal-header border-secondary border-opacity-25">
                 <h6 class="modal-title fw-bold text-white">
-                    <i class="bi bi-box-seam text-warning me-2"></i>Hızlı Ürün Rehberi & Barkod Okutma Simülatörü
+                    <i class="bi bi-search text-warning me-2"></i>Ürün Adına Göre Arama
                 </h6>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
                 <div class="row g-2 mb-3 align-items-center">
-                    <div class="col-md-7">
+                    <div class="col-12 col-md-5">
                         <input type="text" id="catalogSearchInput" class="form-control"
-                               placeholder="Ürün adı veya barkod ile filtreleyin..." oninput="filterCatalogModal()" />
+                               placeholder="Ürün adı yazınız..."
+                               onkeydown="if(event.key==='Enter'){event.preventDefault(); filterCatalogModal();}" />
                     </div>
-                    <div class="col-md-5">
+                    <div class="col-12 col-md-4">
                         <select id="catalogCategoryFilter" placeholder="Tüm Reyonlar" autocomplete="off">
                             <option value=""></option>
                             @foreach (var cat in Model.Categories)
@@ -390,6 +437,14 @@
                                 <option value="@cat.Id">@cat.Name</option>
                             }
                         </select>
+                    </div>
+                    <div class="col-12 col-md-3 d-flex gap-2">
+                        <button type="button" class="btn btn-catalog-filter flex-fill" onclick="filterCatalogModal()" title="Filtrele">
+                            <i class="bi bi-funnel-fill me-1"></i>Filtrele
+                        </button>
+                        <button type="button" id="catalogResetBtn" class="btn btn-catalog-reset d-none" style="display: none;" onclick="resetCatalogFilter()" title="Filtreyi Temizle ve Sıfırla">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>Sıfırla
+                        </button>
                     </div>
                 </div>
 
@@ -414,70 +469,129 @@
     </div>
 </div>
 
-<!-- 2. DİJİTAL TERAZİ / TARTI SİMÜLATÖRÜ MODALI -->
+<!-- 2. DİJİTAL TERAZİ & TARTILI SATIŞ MODALI (Web Serial RS232 / USB + Manuel Yedek) -->
 <div class="modal fade" id="scaleSimulatorModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content dark-panel-card border-info">
-            <div class="modal-header border-secondary border-opacity-25">
-                <h6 class="modal-title fw-bold text-info">
-                    <i class="bi bi-speedometer me-2"></i>Dijital Terazi & Tartım Simülatörü (RS232 / Barkodlu Terazi)
-                </h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="p-3 rounded-3 mb-3 text-center" style="background: #09131c; border: 1px solid rgba(56,189,248,0.3);">
-                    <div class="text-secondary small mb-1">TERAZİ DİJİTAL GÖSTERGESİ</div>
-                    <div class="d-flex justify-content-around align-items-center">
-                        <div>
-                            <div class="text-secondary" style="font-size: 0.72rem;">AĞIRLIK (KG)</div>
-                            <div id="scaleDisplayWeight" class="fs-2 fw-bold font-monospace text-info">0.500</div>
-                        </div>
-                        <div>
-                            <div class="text-secondary" style="font-size: 0.72rem;">BİRİM FİYAT (₺/KG)</div>
-                            <div id="scaleDisplayUnitPrice" class="fs-4 fw-bold font-monospace text-white">0,00</div>
-                        </div>
-                        <div>
-                            <div class="text-secondary" style="font-size: 0.72rem;">TUTAR (₺)</div>
-                            <div id="scaleDisplayTotal" class="fs-2 fw-bold font-monospace text-warning">0,00</div>
-                        </div>
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 470px;">
+        <div class="modal-content qs-modal-card pos-scale-card">
+            <div class="modal-header qs-modal-header pos-scale-header py-3 px-3 w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="pos-scale-header-icon">
+                        <i class="bi bi-speedometer2"></i>
+                    </div>
+                    <div>
+                        <h6 class="modal-title fw-bold text-white mb-0">Dijital Terazi &amp; Tartılı Satış</h6>
+                        <small class="text-secondary" style="font-size: 0.74rem;">RS232 / USB canlı okuma veya manuel gramaj</small>
                     </div>
                 </div>
-
-                <div class="mb-3">
-                    <label class="form-label small text-secondary fw-semibold">Tartılacak Ürünü Seçin</label>
-                    <select id="scaleProductSelect" class="form-select" onchange="updateScaleCalculation()">
-                        @foreach (var p in Model.Products.Where(x => x.IsActive && x.StockQuantity > 0))
-                        {
-                            <option value="@p.Id" data-price="@p.SalePrice.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-unit="@p.Unit">
-                                @p.Name (@p.SalePrice.ToString("N2") ₺ / @p.Unit)
-                            </option>
-                        }
-                    </select>
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label small text-secondary fw-semibold">Tartılan Gramaj / Ağırlık (Gram)</label>
-                    <input type="number" id="scaleGramsInput" class="form-control fw-bold text-info" value="500" min="10" max="50000" step="50" oninput="updateScaleCalculation()" />
-                    <div class="d-flex gap-2 mt-2 flex-wrap">
-                        <button type="button" class="btn btn-sm btn-outline-info" onclick="setScaleGrams(250)">250 gr</button>
-                        <button type="button" class="btn btn-sm btn-outline-info" onclick="setScaleGrams(500)">500 gr</button>
-                        <button type="button" class="btn btn-sm btn-outline-info" onclick="setScaleGrams(750)">750 gr</button>
-                        <button type="button" class="btn btn-sm btn-outline-info" onclick="setScaleGrams(1000)">1 Kg</button>
-                        <button type="button" class="btn btn-sm btn-outline-info" onclick="setScaleGrams(1500)">1.5 Kg</button>
-                        <button type="button" class="btn btn-sm btn-outline-warning ms-auto" onclick="setRandomScaleGrams()">
-                            <i class="bi bi-shuffle me-1"></i>Rastgele Tart
-                        </button>
-                    </div>
-                </div>
-
-                <div class="small text-secondary mb-3">
-                    <i class="bi bi-upc me-1"></i>Üretilen EAN-13 Terazi Barkodu:
-                    <code id="scaleGeneratedBarcode" class="text-warning fw-bold ms-1">2700001005000</code>
-                </div>
-
-                <button type="button" class="btn btn-info w-100 fw-bold text-dark" onclick="sendScaleItemToBasket()">
-                    <i class="bi bi-check2-circle me-1"></i>Tartımı Onayla ve Sepete Gönder
+                <button type="button" class="qs-modal-close-btn" data-bs-dismiss="modal" title="Kapat">
+                    <i class="bi bi-x-lg"></i>
                 </button>
+            </div>
+            <div class="modal-body p-3">
+                <!-- Donanım Bağlantı Çubuğu (Web Serial API) -->
+                <div class="pos-scale-conn-bar mb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <span id="scaleConnDot" class="pos-scale-conn-dot"></span>
+                        <div>
+                            <div id="scaleConnStatusText" class="fw-semibold text-white" style="font-size: 0.8rem;">Manuel Giriş Modu</div>
+                            <div id="scaleConnSubText" class="text-secondary" style="font-size: 0.7rem;">Fiziksel terazi bağlı değil</div>
+                        </div>
+                    </div>
+                    <button type="button" id="scaleSerialToggleBtn" class="btn pos-scale-connect-btn" onclick="toggleSerialScaleConnection()">
+                        <i class="bi bi-usb-symbol"></i>
+                        <span>Terazi Bağla</span>
+                    </button>
+                </div>
+
+                <!-- LCD Dijital Terazi Göstergesi -->
+                <div class="pos-scale-lcd mb-3">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="pos-scale-lcd-title">
+                            <i class="bi bi-broadcast-pin me-1 text-info"></i>TERAZİ DİJİTAL GÖSTERGESİ
+                        </span>
+                        <span id="scaleTareBadge" class="badge bg-info bg-opacity-20 text-info border border-info border-opacity-30 d-none" style="font-size: 0.68rem;">
+                            Dara: 0 gr
+                        </span>
+                    </div>
+                    <div class="pos-scale-lcd-grid">
+                        <div class="pos-scale-lcd-cell">
+                            <div class="lcd-label">AĞIRLIK (KG)</div>
+                            <div id="scaleDisplayWeight" class="lcd-val lcd-weight">0.000</div>
+                        </div>
+                        <div class="pos-scale-lcd-cell">
+                            <div class="lcd-label">BİRİM FİYAT (₺/KG)</div>
+                            <div id="scaleDisplayUnitPrice" class="lcd-val lcd-unit">0,00</div>
+                        </div>
+                        <div class="pos-scale-lcd-cell">
+                            <div class="lcd-label">TUTAR (₺)</div>
+                            <div id="scaleDisplayTotal" class="lcd-val lcd-total">0,00</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tartılabilir Ürün Yoksa Boş Durum Uyarısı -->
+                <div id="scaleNoProductsBox" class="pos-scale-empty-box d-none mb-3">
+                    <i class="bi bi-speedometer2 fs-2 text-info opacity-75 d-block mb-2"></i>
+                    <div class="fw-bold text-white mb-1">Tartılabilir Ürün Bulunamadı</div>
+                    <p class="small text-secondary mb-2">
+                        Terazi ekranında yalnızca <strong>Tartılabilir (Dijital Terazi)</strong> olarak işaretlenmiş, aktif ve stoğu olan ürünler listelenir.
+                    </p>
+                    <a href="/Products" target="_blank" class="btn btn-sm btn-outline-info">
+                        <i class="bi bi-box-arrow-up-right me-1"></i>Ürün Yönetimine Git
+                    </a>
+                </div>
+
+                <!-- Tartılabilir Ürün Form Alanı -->
+                <div id="scaleFormArea">
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-2">
+                            <i class="bi bi-basket2-fill text-info me-1"></i>Tartılabilir Ürün Seçin
+                        </label>
+                        <select id="scaleProductSelect" placeholder="Tartılabilir ürün arayın veya seçin..." autocomplete="off">
+                        </select>
+                        <div id="scaleSelectedStockHint" class="small text-secondary mt-1 d-none" style="font-size: 0.74rem;">
+                            <i class="bi bi-boxes text-info me-1"></i>Mevcut Stok: <strong id="scaleSelectedStockVal" class="text-white">-</strong>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <label class="form-label small text-secondary fw-semibold mb-0">
+                                <i class="bi bi-sliders text-warning me-1"></i>Gramaj / Ağırlık (Gram)
+                            </label>
+                            <div class="d-flex gap-1">
+                                <button type="button" class="pos-scale-tare-btn" onclick="tareScale()" title="Mevcut ağırlığı dara (sıfır noktası) olarak al">
+                                    <i class="bi bi-bullseye me-1"></i>Dara Al
+                                </button>
+                                <button type="button" id="scaleClearTareBtn" class="pos-scale-tare-btn tare-reset d-none" onclick="clearScaleTare()" title="Darayı sıfırla">
+                                    <i class="bi bi-arrow-counterclockwise"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="pos-scale-gram-wrap">
+                            <input type="number" id="scaleGramsInput" class="form-control pos-scale-gram-input"
+                                   value="500" min="1" max="99999" step="10"
+                                   oninput="updateScaleCalculation()"
+                                   onkeydown="if(event.key==='Enter'){event.preventDefault(); sendScaleItemToBasket();}" />
+                            <span class="pos-scale-gram-unit">gr</span>
+                        </div>
+
+                        <div class="pos-scale-quick-chips mt-2">
+                            <button type="button" class="pos-scale-chip" onclick="setScaleGrams(250)">250 gr</button>
+                            <button type="button" class="pos-scale-chip" onclick="setScaleGrams(500)">500 gr</button>
+                            <button type="button" class="pos-scale-chip" onclick="setScaleGrams(750)">750 gr</button>
+                            <button type="button" class="pos-scale-chip" onclick="setScaleGrams(1000)">1 Kg</button>
+                            <button type="button" class="pos-scale-chip" onclick="setScaleGrams(1500)">1.5 Kg</button>
+                            <button type="button" class="pos-scale-chip" onclick="setScaleGrams(2000)">2 Kg</button>
+                        </div>
+                    </div>
+
+                    <button type="button" id="scaleConfirmBtn" class="btn btn-scale-submit w-100" onclick="sendScaleItemToBasket()">
+                        <i class="bi bi-check2-circle"></i>
+                        <span>Tartımı Onayla ve Sepete Ekle</span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -485,52 +599,91 @@
 
 <!-- 3. FİYAT GÖR [F11] MODALI -->
 <div class="modal fade" id="priceCheckModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content dark-panel-card border-warning">
-            <div class="modal-header border-secondary border-opacity-25">
-                <h6 class="modal-title fw-bold text-warning">
-                    <i class="bi bi-eye-fill me-2"></i>Fiyat Gör / Barkod Sorgulama Ekranı [F11]
-                </h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+        <div class="modal-content qs-modal-card pos-price-check-card">
+            <div class="modal-header qs-modal-header pos-price-check-header py-3 px-3 w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="pos-price-check-icon">
+                        <i class="bi bi-eye-fill"></i>
+                    </div>
+                    <div>
+                        <h6 class="modal-title fw-bold text-white mb-0">Fiyat Gör &amp; Ürün Sorgulama</h6>
+                        <small class="text-secondary" style="font-size: 0.74rem;">Barkod okutun veya ürün adı arayın</small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn" data-bs-dismiss="modal" title="Kapat">
+                    <i class="bi bi-x-lg"></i>
+                </button>
             </div>
-            <div class="modal-body">
-                <div class="input-group mb-3">
-                    <span class="input-group-text bg-dark border-secondary text-warning">
+            <div class="modal-body p-3">
+                <!-- Arama Giriş Çubuğu -->
+                <div class="pos-price-search-bar mb-3">
+                    <span class="pos-price-scanner-badge">
                         <i class="bi bi-upc-scan"></i>
                     </span>
-                    <input type="text" id="priceCheckInput" class="form-control"
+                    <input type="text" id="priceCheckInput" class="form-control pos-price-input"
                            placeholder="Barkod okutun veya ürün adı yazıp Enter'a basın..." />
-                    <button type="button" class="btn btn-warning fw-semibold" onclick="lookupPriceCheck()">Sorgula</button>
+                    <button type="button" class="btn btn-price-search" onclick="lookupPriceCheck()">
+                        <i class="bi bi-search me-1"></i>Sorgula
+                    </button>
                 </div>
 
-                <div id="priceCheckResultBox" class="d-none p-3 rounded-3 text-center" style="background: rgba(15,23,42,0.85); border: 1px solid rgba(255,255,255,0.1);">
-                    <span id="pcCategoryBadge" class="badge bg-info bg-opacity-25 text-info mb-2">Reyon</span>
-                    <h5 id="pcProductName" class="fw-bold text-white mb-1">-</h5>
-                    <div id="pcBarcodeText" class="font-monospace small text-secondary mb-3">-</div>
+                <!-- Birden Fazla Eşleşme Varsa Aday Ürün Listesi -->
+                <div id="priceCheckCandidatesBox" class="d-none mb-3">
+                    <div class="d-flex align-items-center justify-content-between mb-2 px-1">
+                        <span class="small text-secondary fw-semibold">
+                            <i class="bi bi-list-check text-warning me-1"></i>Eşleşen Ürünler:
+                        </span>
+                        <span id="pcCandidatesCount" class="badge bg-warning bg-opacity-20 text-warning border border-warning border-opacity-30 rounded-pill" style="font-size: 0.72rem;">2 Ürün</span>
+                    </div>
+                    <div id="pcCandidatesList" class="pos-price-candidates-list">
+                        <!-- Dinamik ürün aday kartları -->
+                    </div>
+                </div>
 
-                    <div class="py-2 px-3 rounded-3 mb-3" style="background: rgba(249,115,22,0.12); border: 1px solid rgba(249,115,22,0.35);">
-                        <div class="small text-secondary">PERAKENDE SATIŞ FİYATI (KDV DAHİL)</div>
-                        <div id="pcPriceText" class="display-5 fw-bold text-warning">0,00 ₺</div>
+                <!-- Sonuç Kartı -->
+                <div id="priceCheckResultBox" class="d-none pos-price-result-card text-center">
+                    <div class="d-flex justify-content-center align-items-center gap-2 mb-2">
+                        <span id="pcCategoryBadge" class="pos-price-category-pill">
+                            <i class="bi bi-tag-fill me-1"></i><span>Reyon</span>
+                        </span>
+                        <span id="pcBarcodeBadge" class="pos-price-barcode-pill">
+                            <i class="bi bi-upc me-1"></i><span id="pcBarcodeText">-</span>
+                        </span>
                     </div>
 
-                    <div class="d-flex justify-content-around small mb-3">
-                        <div>
-                            <span class="text-secondary d-block">Mevcut Stok</span>
-                            <strong id="pcStockText" class="text-white">-</strong>
+                    <h5 id="pcProductName" class="fw-bold text-white mb-3">-</h5>
+
+                    <div class="pos-price-display-banner mb-3">
+                        <div class="pos-price-banner-label">
+                            <i class="bi bi-stars me-1 text-warning"></i>PERAKENDE SATIŞ FİYATI (KDV DAHİL)
                         </div>
-                        <div>
-                            <span class="text-secondary d-block">KDV Oranı</span>
-                            <strong id="pcTaxText" class="text-white">-</strong>
+                        <div id="pcPriceText" class="pos-price-digits">0,00 ₺</div>
+                    </div>
+
+                    <div class="pos-price-stats-grid mb-3">
+                        <div class="pos-price-stat-box">
+                            <span class="stat-label"><i class="bi bi-boxes text-info me-1"></i>Mevcut Stok</span>
+                            <strong id="pcStockText" class="stat-value text-white">-</strong>
                         </div>
-                        <div>
-                            <span class="text-secondary d-block">Durum</span>
-                            <strong id="pcStatusText" class="text-white">-</strong>
+                        <div class="pos-price-stat-box">
+                            <span class="stat-label"><i class="bi bi-percent text-secondary me-1"></i>KDV Oranı</span>
+                            <strong id="pcTaxText" class="stat-value text-white">-</strong>
+                        </div>
+                        <div class="pos-price-stat-box">
+                            <span class="stat-label"><i class="bi bi-shield-check text-success me-1"></i>Durum</span>
+                            <strong id="pcStatusText" class="stat-value text-white">-</strong>
                         </div>
                     </div>
 
-                    <button type="button" id="pcAddToBasketBtn" class="btn btn-success w-100 fw-semibold">
-                        <i class="bi bi-cart-plus me-1"></i>Bu Ürünü Sepete Ekle
-                    </button>
+                    <div class="d-flex gap-2">
+                        <a id="pcGoToDetailsBtn" href="#" target="_blank" class="btn btn-price-details" title="Ürün detaylarını yeni sekmede görüntüle">
+                            <i class="bi bi-box-arrow-up-right me-1"></i>Ürün Detayı
+                        </a>
+                        <button type="button" id="pcAddToBasketBtn" class="btn btn-price-add flex-fill">
+                            <i class="bi bi-cart-plus-fill me-1"></i>Bu Ürünü Sepete Ekle
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -539,40 +692,70 @@
 
 <!-- 4. MUHTELİF ÜRÜN [F12] MODALI -->
 <div class="modal fade" id="miscItemModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-        <div class="modal-content dark-panel-card border-secondary">
-            <div class="modal-header border-secondary border-opacity-25">
-                <h6 class="modal-title fw-bold text-white">
-                    <i class="bi bi-coin text-warning me-2"></i>Muhtelif (Barkodsuz) Ürün [F12]
-                </h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 375px;">
+        <div class="modal-content qs-modal-card pos-misc-card">
+            <div class="modal-header qs-modal-header pos-misc-header py-3 px-3 w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="pos-misc-header-icon">
+                        <i class="bi bi-coin"></i>
+                    </div>
+                    <div>
+                        <h6 class="modal-title fw-bold text-white mb-0">Muhtelif (Barkodsuz) Ürün</h6>
+                        <small class="text-secondary" style="font-size: 0.74rem;">Açık tutar ve kalem girişi</small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn" data-bs-dismiss="modal" title="Kapat">
+                    <i class="bi bi-x-lg"></i>
+                </button>
             </div>
-            <div class="modal-body">
+            <div class="modal-body p-3">
                 <div class="mb-3">
-                    <label class="form-label small text-secondary fw-semibold">Tutar (₺) *</label>
-                    <input type="text" inputmode="decimal" id="miscPriceInput" class="form-control form-control-lg fw-bold text-warning"
-                           placeholder="0.00" />
+                    <label class="form-label small text-secondary fw-semibold mb-2">
+                        <i class="bi bi-cash-stack text-warning me-1"></i>Tutar (₺) *
+                    </label>
+                    <div class="pos-misc-price-wrap">
+                        <span class="pos-misc-currency-badge">₺</span>
+                        <input type="text" inputmode="decimal" id="miscPriceInput" class="form-control pos-misc-price-input"
+                               placeholder="0.00" onkeydown="if(event.key==='Enter'){event.preventDefault(); addMiscItemToBasket();}" />
+                    </div>
                 </div>
+
                 <div class="mb-3">
-                    <label class="form-label small text-secondary fw-semibold">Açıklama / Ürün Adı</label>
-                    <input type="text" id="miscNameInput" class="form-control" value="Muhtelif Ürün" maxlength="100" />
+                    <label class="form-label small text-secondary fw-semibold mb-2">
+                        <i class="bi bi-card-text text-info me-1"></i>Açıklama / Ürün Adı
+                    </label>
+                    <div class="pos-misc-field-wrap">
+                        <span class="pos-misc-field-icon">
+                            <i class="bi bi-pencil-square"></i>
+                        </span>
+                        <input type="text" id="miscNameInput" class="form-control pos-misc-field-input"
+                               value="Muhtelif Ürün" maxlength="100"
+                               onkeydown="if(event.key==='Enter'){event.preventDefault(); addMiscItemToBasket();}" />
+                    </div>
                 </div>
+
                 <div class="row g-2 mb-3">
                     <div class="col-6">
-                        <label class="form-label small text-secondary fw-semibold">Adet</label>
-                        <input type="number" id="miscQtyInput" class="form-control" value="1" min="1" />
+                        <label class="form-label small text-secondary fw-semibold mb-2">Adet</label>
+                        <div class="pos-misc-field-wrap">
+                            <input type="number" id="miscQtyInput" class="form-control pos-misc-field-input text-center font-monospace fw-bold"
+                                   value="1" min="1"
+                                   onkeydown="if(event.key==='Enter'){event.preventDefault(); addMiscItemToBasket();}" />
+                        </div>
                     </div>
                     <div class="col-6">
-                        <label class="form-label small text-secondary fw-semibold">KDV (%)</label>
-                        <select id="miscTaxInput" class="form-select">
+                        <label class="form-label small text-secondary fw-semibold mb-2">KDV (%)</label>
+                        <select id="miscTaxInput" class="form-select pos-misc-select font-monospace fw-semibold">
                             <option value="1">%1</option>
                             <option value="10">%10</option>
                             <option value="20" selected>%20</option>
                         </select>
                     </div>
                 </div>
-                <button type="button" class="btn btn-warning w-100 fw-bold text-dark" onclick="addMiscItemToBasket()">
-                    <i class="bi bi-plus-circle-fill me-1"></i>Sepete Ekle
+
+                <button type="button" class="btn btn-misc-submit w-100" onclick="addMiscItemToBasket()">
+                    <i class="bi bi-plus-circle-fill"></i>
+                    <span>Sepete Ekle</span>
                 </button>
             </div>
         </div>
@@ -581,69 +764,59 @@
 
 <!-- 5. İNDİRİM UYGULA [F6] MODALI -->
 <div class="modal fade" id="discountModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-        <div class="modal-content dark-panel-card border-secondary">
-            <div class="modal-header border-secondary border-opacity-25">
-                <h6 class="modal-title fw-bold text-white">
-                    <i class="bi bi-tag-fill text-info me-2"></i>Sepet İndirimi Uygula [F6]
-                </h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 365px;">
+        <div class="modal-content qs-modal-card pos-discount-card">
+            <div class="modal-header qs-modal-header pos-discount-header py-3 px-3 w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="pos-discount-header-icon">
+                        <i class="bi bi-tag-fill"></i>
+                    </div>
+                    <div>
+                        <h6 class="modal-title fw-bold text-white mb-0">Sepet İndirimi</h6>
+                        <small class="text-secondary" style="font-size: 0.74rem;">Yüzde veya tutar iskontosu</small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn" data-bs-dismiss="modal" title="Kapat">
+                    <i class="bi bi-x-lg"></i>
+                </button>
             </div>
-            <div class="modal-body">
-                <div class="small text-secondary mb-2">Hızlı Yüzde İndirim:</div>
-                <div class="d-grid grid-cols-4 gap-2 mb-3" style="grid-template-columns: repeat(4, 1fr);">
-                    <button type="button" class="btn btn-sm btn-outline-info" onclick="applyPercentDiscount(5)">%5</button>
-                    <button type="button" class="btn btn-sm btn-outline-info" onclick="applyPercentDiscount(10)">%10</button>
-                    <button type="button" class="btn btn-sm btn-outline-info" onclick="applyPercentDiscount(15)">%15</button>
-                    <button type="button" class="btn btn-sm btn-outline-info" onclick="applyPercentDiscount(20)">%20</button>
+            <div class="modal-body p-3">
+                <!-- Hızlı Yüzde İndirim -->
+                <div class="mb-3">
+                    <div class="mb-2">
+                        <span class="small text-secondary fw-semibold">
+                            <i class="bi bi-percent text-info me-1"></i>Hızlı Yüzde İndirimi
+                        </span>
+                    </div>
+                    <div class="d-grid grid-cols-4 gap-2" style="grid-template-columns: repeat(4, 1fr);">
+                        <button type="button" class="btn pos-quick-pct-btn" onclick="applyPercentDiscount(5)">%5</button>
+                        <button type="button" class="btn pos-quick-pct-btn" onclick="applyPercentDiscount(10)">%10</button>
+                        <button type="button" class="btn pos-quick-pct-btn" onclick="applyPercentDiscount(15)">%15</button>
+                        <button type="button" class="btn pos-quick-pct-btn" onclick="applyPercentDiscount(20)">%20</button>
+                    </div>
                 </div>
 
+                <!-- Sabit İndirim Tutarı -->
                 <div class="mb-3">
-                    <label class="form-label small text-secondary fw-semibold">Sabit İndirim Tutarı (₺)</label>
-                    <input type="text" inputmode="decimal" id="discountAmountInput" class="form-control fw-bold text-white"
-                           placeholder="0.00" />
+                    <label class="form-label small text-secondary fw-semibold mb-2">
+                        <i class="bi bi-cash-stack text-warning me-1"></i>Sabit İndirim Tutarı (₺)
+                    </label>
+                    <div class="pos-discount-input-wrap">
+                        <span class="pos-discount-currency-badge">₺</span>
+                        <input type="text" inputmode="decimal" id="discountAmountInput" class="form-control pos-discount-input"
+                               placeholder="0.00" onkeydown="if(event.key==='Enter'){event.preventDefault(); saveAmountDiscount();}" />
+                    </div>
                 </div>
 
-                <div class="d-flex gap-2">
-                    <button type="button" class="btn btn-outline-danger w-50" onclick="clearBasketDiscount()">Sıfırla</button>
-                    <button type="button" class="btn btn-info w-50 fw-bold text-dark" onclick="saveAmountDiscount()">Uygula</button>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- 6. PAKET SERVİS [F4] MODALI -->
-<div class="modal fade" id="deliveryModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content dark-panel-card border-warning">
-            <div class="modal-header border-secondary border-opacity-25">
-                <h6 class="modal-title fw-bold text-warning">
-                    <i class="bi bi-box-seam-fill me-2"></i>Paket Servis / Sipariş Bilgileri [F4]
-                </h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="mb-3">
-                    <label class="form-label small text-secondary fw-semibold">Müşteri Adı Soyadı</label>
-                    <input type="text" id="delivCustomerName" class="form-control" placeholder="Örn: Ahmet Yılmaz" />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label small text-secondary fw-semibold">Telefon Numarası</label>
-                    <input type="text" id="delivCustomerPhone" class="form-control" placeholder="05XX XXX XX XX" />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label small text-secondary fw-semibold">Teslimat Adresi *</label>
-                    <textarea id="delivAddress" class="form-control" rows="2" placeholder="Mahalle, Sokak, Bina ve Daire No..."></textarea>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label small text-secondary fw-semibold">Sipariş / Kurye Notu</label>
-                    <input type="text" id="delivNote" class="form-control" placeholder="Örn: Kapıda POS cihazı istiyor / Zili çalmayın" />
-                </div>
-                <div class="d-flex gap-2">
-                    <button type="button" class="btn btn-outline-secondary w-50" onclick="cancelDeliveryMode()">Paket Servisi Kaldır</button>
-                    <button type="button" class="btn btn-warning w-50 fw-bold text-dark" onclick="confirmDeliveryAndCheckout()">
-                        <i class="bi bi-check2-circle me-1"></i>Kaydet & Satışı Tamamla
+                <!-- Aksiyon Butonları -->
+                <div class="d-flex gap-2 pt-1">
+                    <button type="button" class="btn btn-discount-reset flex-fill" onclick="clearBasketDiscount()">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                        <span>Sıfırla</span>
+                    </button>
+                    <button type="button" class="btn btn-discount-apply flex-fill" onclick="saveAmountDiscount()">
+                        <i class="bi bi-check2-circle"></i>
+                        <span>Uygula</span>
                     </button>
                 </div>
             </div>
@@ -806,83 +979,113 @@
     </div>
 </div>
 
-<!-- 8. FİŞ İADE / İPTAL [F5] MODALI -->
+<!-- 8. FİŞ İADE & BAKİYE GERİ ÖDEME MERKEZİ [F5] MODALI -->
 <div class="modal fade" id="refundModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content dark-panel-card border-danger">
-            <div class="modal-header border-secondary border-opacity-25">
-                <h6 class="modal-title fw-bold text-danger">
-                    <i class="bi bi-arrow-left-right me-2"></i>Satış Fişi İade & İptal İşlemi [F5]
-                </h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+    <div class="modal-dialog pos-refund-modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content qs-modal-card" style="border-color: rgba(248, 113, 113, 0.35);">
+            <div class="modal-header qs-modal-header w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-3 flex-grow-1">
+                    <div class="qs-header-icon" style="color: #f87171; background: linear-gradient(135deg, rgba(239, 68, 68, 0.22) 0%, rgba(185, 28, 28, 0.36) 100%); border-color: rgba(248, 113, 113, 0.45); box-shadow: 0 4px 16px rgba(239, 68, 68, 0.28);">
+                        <i class="bi bi-arrow-left-right"></i>
+                    </div>
+                    <div>
+                        <h6 class="modal-title fw-bold text-white mb-0">Satış Fişi İade & Bakiye Geri Ödeme Merkezi [F5]</h6>
+                        <small class="text-secondary" style="font-size: 0.74rem;">Fişi seçin; ödeme şekline göre POS kart iadesi, yemek kartı, nakit kasa veya cari borç düşümünü adım adım onaylayın</small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn ms-auto flex-shrink-0" data-bs-dismiss="modal" title="Kapat (ESC)">
+                    <i class="bi bi-x-lg"></i>
+                </button>
             </div>
-            <div class="modal-body">
-                <div class="row g-2 mb-3">
-                    <div class="col-md-5">
-                        <input type="text" id="refundReceiptNoInput" class="form-control"
-                               placeholder="Fiş No okutun veya yazın (Örn: FIS-...)" />
+
+            <div class="modal-body p-3">
+                <!-- Üst Fiş Sorgulama & İade Nedeni Paneli -->
+                <div class="pos-refund-search-panel mb-3">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-5">
+                            <div class="pos-refund-input-wrap">
+                                <i class="bi bi-upc-scan input-icon"></i>
+                                <input type="text" id="refundReceiptNoInput" class="form-control pos-refund-input"
+                                       placeholder="Fiş No okutun veya arayın (Örn: FIS-...)"
+                                       oninput="filterRecentReceiptsTable(this.value)"
+                                       onkeydown="if(event.key==='Enter'){ event.preventDefault(); queryReceiptForRefund(); }" />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="pos-refund-input-wrap">
+                                <i class="bi bi-chat-square-text input-icon" style="color: #38bdf8;"></i>
+                                <input type="text" id="refundReasonInput" class="form-control pos-refund-input"
+                                       placeholder="İade nedeni giriniz..." value="Müşteri İadesi" />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="button" class="pos-refund-query-btn w-100" onclick="queryReceiptForRefund()">
+                                <i class="bi bi-arrow-counterclockwise"></i>
+                                <span>Fişi Getir & İade Et</span>
+                            </button>
+                        </div>
                     </div>
-                    <div class="col-md-5">
-                        <input type="text" id="refundReasonInput" class="form-control"
-                               placeholder="İade nedeni (Örn: Müşteri iadesi)" value="Müşteri İadesi" />
-                    </div>
-                    <div class="col-md-2">
-                        <button type="button" class="btn btn-danger w-100 fw-semibold" onclick="refundByInputReceiptNo()">
-                            İade Al
+
+                    <!-- Hızlı İade Nedeni Çipleri -->
+                    <div class="pos-refund-reason-chips">
+                        <span class="small text-secondary fw-semibold me-1" style="font-size: 0.71rem;"><i class="bi bi-lightning-charge-fill text-warning me-1"></i>Hızlı Neden:</span>
+                        <button type="button" class="pos-refund-reason-chip active" onclick="setQuickRefundReason('Müşteri İadesi', this)">
+                            <i class="bi bi-person-return-left"></i>Müşteri İadesi
+                        </button>
+                        <button type="button" class="pos-refund-reason-chip" onclick="setQuickRefundReason('Hatalı POS / Kart Çekimi', this)">
+                            <i class="bi bi-credit-card-2-back"></i>Hatalı POS / Kart Çekimi
+                        </button>
+                        <button type="button" class="pos-refund-reason-chip" onclick="setQuickRefundReason('Kusurlu / Hasarlı Ürün', this)">
+                            <i class="bi bi-exclamation-diamond"></i>Kusurlu / Hasarlı Ürün
+                        </button>
+                        <button type="button" class="pos-refund-reason-chip" onclick="setQuickRefundReason('Fiyat / Barkod Uyuşmazlığı', this)">
+                            <i class="bi bi-tag"></i>Fiyat / Barkod Uyuşmazlığı
+                        </button>
+                        <button type="button" class="pos-refund-reason-chip" onclick="setQuickRefundReason('Ödeme Şekli Değişikliği', this)">
+                            <i class="bi bi-arrow-repeat"></i>Ödeme Şekli Değişikliği
                         </button>
                     </div>
                 </div>
 
-                <div class="small text-secondary fw-semibold mb-2">Son Kesilen Satış Fişleri:</div>
-                <div class="table-responsive" style="max-height: 340px;">
-                    <table class="table table-dark table-hover align-middle mb-0 small">
-                        <thead>
-                            <tr class="text-secondary">
-                                <th>Fiş No</th>
-                                <th>Tarih</th>
-                                <th>Ödeme</th>
-                                <th class="text-end">Tutar</th>
-                                <th class="text-center">Durum</th>
-                                <th class="text-end">İşlem</th>
-                            </tr>
-                        </thead>
-                        <tbody id="recentReceiptsTableBody">
-                            @foreach (var rs in Model.RecentSales)
-                            {
-                                <tr id="refund-row-@rs.Id" class="@(rs.IsCancelled ? "opacity-50" : "")">
-                                    <td class="font-monospace fw-semibold text-white">@rs.ReceiptNo</td>
-                                    <td class="text-secondary">@rs.SaleDate.ToString("dd.MM HH:mm")</td>
-                                    <td>@rs.PaymentMethod</td>
-                                    <td class="text-end fw-bold text-warning">@rs.TotalAmount.ToString("N2") ₺</td>
-                                    <td class="text-center" id="refund-status-@rs.Id">
-                                        @if (rs.IsCancelled)
-                                        {
-                                            <span class="badge bg-danger">İade Edildi</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge bg-success">Tamamlandı</span>
-                                        }
-                                    </td>
-                                    <td class="text-end">
-                                        <div class="d-inline-flex gap-1">
-                                            <button type="button" class="btn btn-sm btn-outline-light"
-                                                    onclick="fetchAndShowReceipt(@rs.Id)" title="Fişi Görüntüle / Yazdır">
-                                                <i class="bi bi-printer"></i>
-                                            </button>
-                                            @if (!rs.IsCancelled)
-                                            {
-                                                <button type="button" class="btn btn-sm btn-outline-danger" id="refund-btn-@rs.Id"
-                                                        onclick="processRefundSale(@rs.Id, '@rs.ReceiptNo')">
-                                                    <i class="bi bi-arrow-counterclockwise me-1"></i>İade
-                                                </button>
-                                            }
-                                        </div>
-                                    </td>
+                <!-- AKTİF FİŞ BAKİYE & POS İADE YÜRÜTME PANELİ (Fiş seçildiğinde açılır) -->
+                <div id="refundExecutionPanel" class="pos-refund-exec-panel d-none">
+                    <!-- JS ile seçilen fişin ödeme kanallarına (Kart POS, Yemek POS, Nakit, Cari, Parçalı) göre dinamik doldurulur -->
+                </div>
+
+                <!-- SON KESİLEN SATIŞ FİŞLERİ LİSTESİ -->
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2 px-1">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="small text-white fw-bold"><i class="bi bi-receipt-cutoff text-danger me-1"></i>Son Kesilen Satış Fişleri</span>
+                        <span id="refundTableCountBadge" class="badge bg-dark border border-secondary border-opacity-50 text-secondary" style="font-size: 0.68rem;">0 Fiş</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-3 ms-auto">
+                        <small class="text-secondary d-none d-md-inline" style="font-size: 0.72rem;">İade etmek istediğiniz fişin sağındaki <strong>"İade Başlat"</strong> butonuna tıklayın</small>
+                        <a asp-controller="Sales" asp-action="Index" class="pos-view-all-sales-btn" title="Tüm satış fişlerini görüntüle, filtrele ve iade yönet">
+                            <i class="bi bi-collection-fill"></i>
+                            <span>Tüm Fişleri Gör</span>
+                            <i class="bi bi-arrow-up-right arrow-icon"></i>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="pos-refund-table-wrap">
+                    <div class="table-responsive" style="max-height: 330px;">
+                        <table class="table table-dark table-hover align-middle mb-0 small">
+                            <thead style="position: sticky; top: 0; z-index: 3; background: #090d16;">
+                                <tr class="text-secondary" style="font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.03em;">
+                                    <th class="ps-3 py-2">Fiş No</th>
+                                    <th class="py-2">Tarih / Saat</th>
+                                    <th class="py-2">Ödeme Şekli & Kanal</th>
+                                    <th class="text-end py-2">Toplam Tutar</th>
+                                    <th class="text-center py-2">Durum</th>
+                                    <th class="text-end pe-3 py-2">İşlem</th>
                                 </tr>
-                            }
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody id="recentReceiptsTableBody">
+                                <!-- JS (renderRecentReceiptsTable) ile dinamik doldurulur -->
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
@@ -916,9 +1119,6 @@
                     </div>
                     <div class="small mb-1">
                         FİŞ NO: <strong id="rcpNo">-</strong>
-                    </div>
-                    <div id="rcpDeliveryBanner" class="small fw-bold text-center border border-dark py-1 my-1 d-none">
-                        *** PAKET SERVİS SİPARİŞİ ***
                     </div>
 
                     <div class="receipt-divider"></div>
@@ -962,7 +1162,6 @@
                     </div>
                     <div id="rcpCreditDetails" class="small mt-1 d-none"></div>
                     <div id="rcpSplitDetailsRow" class="small mt-1 d-none"></div>
-                    <div id="rcpDeliveryDetails" class="small mt-1 d-none"></div>
 
                     <div class="text-center mt-3">
                         <svg id="rcpBarcodeSvg" style="max-width: 100%; height: 48px;"></svg>
@@ -972,9 +1171,13 @@
                 </div>
 
                 <div class="d-flex gap-2 mt-3">
-                    <button type="button" class="btn btn-outline-light w-50 btn-sm" data-bs-dismiss="modal">Kapat [ESC]</button>
-                    <button type="button" class="btn btn-warning w-50 btn-sm fw-bold text-dark" onclick="triggerBrowserPrint()">
-                        <i class="bi bi-printer-fill me-1"></i>Fişi Yazdır
+                    <button type="button" class="btn-form-cancel w-50 justify-content-center py-2" data-bs-dismiss="modal">
+                        <i class="bi bi-x-circle"></i>
+                        <span>Kapat [ESC]</span>
+                    </button>
+                    <button type="button" class="btn-receipt-print w-50 justify-content-center py-2" onclick="triggerBrowserPrint()">
+                        <i class="bi bi-printer-fill"></i>
+                        <span>Fişi Yazdır</span>
                     </button>
                 </div>
             </div>
@@ -1245,12 +1448,13 @@
         // =========================================================================
         const ALL_PRODUCTS = @Html.Raw(productsJson);
         let ALL_CUSTOMERS = @Html.Raw(customersJson);
+        let RECENT_SALES = @Html.Raw(recentSalesJson);
 
         // Çoklu Satış Sekmeleri (1. Satış, 2. Satış, 3. Satış)
         let saleTabs = [
-            { id: 1, title: '1. Satış', items: [], discount: 0, paymentMethod: 1, customerId: null, isDelivery: false, deliveryInfo: {} },
-            { id: 2, title: '2. Satış', items: [], discount: 0, paymentMethod: 1, customerId: null, isDelivery: false, deliveryInfo: {} },
-            { id: 3, title: '3. Satış', items: [], discount: 0, paymentMethod: 1, customerId: null, isDelivery: false, deliveryInfo: {} }
+            { id: 1, title: '1. Satış', items: [], discount: 0, paymentMethod: 1, customerId: null },
+            { id: 2, title: '2. Satış', items: [], discount: 0, paymentMethod: 1, customerId: null },
+            { id: 3, title: '3. Satış', items: [], discount: 0, paymentMethod: 1, customerId: null }
         ];
         let activeTabIndex = 0;
         let selectedRowIndex = -1;
@@ -1259,6 +1463,21 @@
         let soundFxEnabled = true;
         let catalogCategoryTomSelect = null;
         let quickCategoryTomSelect = null;
+        let scaleProductTomSelect = null;
+
+        // Web Serial API (RS232 / USB Dijital Terazi) Durumu
+        let scaleSerialPort = null;
+        let scaleSerialReader = null;
+        let scaleSerialReading = false;
+        let scaleTareGrams = 0;
+        let scaleLastRawGrams = 0;
+
+        function formatQty(val) {
+            const n = Math.round((Number(val) || 0) * 1000) / 1000;
+            return Number.isInteger(n)
+                ? String(n)
+                : n.toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+        }
 
         // Web Audio API ile Gerçek Barkod Okuyucu & Kasa "BEEP" Sesi Üretici
         function playPosSound(type = 'beep') {
@@ -1361,9 +1580,6 @@
                                 '<span class="pos-pill-remove" role="button" title="Reyonu Kaldır" onclick="clearCatalogCategory(event)">&times;</span>' +
                                 '</div>';
                         }
-                    },
-                    onChange: function () {
-                        filterCatalogModal();
                     }
                 });
             }
@@ -1394,6 +1610,10 @@
                     }
                 });
             }
+
+            document.getElementById('scaleSimulatorModal')?.addEventListener('hidden.bs.modal', function () {
+                scaleProductTomSelect?.close();
+            });
 
             filterCatalogModal();
 
@@ -1464,7 +1684,6 @@
                 if (e.key === 'F1') { e.preventDefault(); initiateSaleCheckout(); }
                 else if (e.key === 'F2') { e.preventDefault(); printCurrentOrLastReceipt(); }
                 else if (e.key === 'F3') { e.preventDefault(); openProductCatalogModal(); }
-                else if (e.key === 'F4') { e.preventDefault(); openDeliveryModal(); }
                 else if (e.key === 'F5') { e.preventDefault(); openRefundModal(); }
                 else if (e.key === 'F6') { e.preventDefault(); openDiscountModal(); }
                 else if (e.key === 'F9') { e.preventDefault(); clearCurrentBasket(); }
@@ -1523,7 +1742,7 @@
             if (!container) return;
 
             container.innerHTML = saleTabs.map((t, idx) => {
-                const count = t.items.reduce((acc, it) => acc + it.quantity, 0);
+                const count = t.items.length;
                 const badge = count > 0 ? `<span class="pos-tab-count">${count}</span>` : '';
                 return `<button type="button" class="pos-sale-tab ${idx === activeTabIndex ? 'active' : ''}" onclick="switchSaleTab(${idx})">
                             <span>${t.title}</span>
@@ -1555,8 +1774,7 @@
                 items: [],
                 discount: 0,
                 paymentMethod: 1,
-                isDelivery: false,
-                deliveryInfo: {}
+                customerId: null
             });
             switchSaleTab(saleTabs.length - 1);
         }
@@ -1598,18 +1816,28 @@
             }
         }
 
-        // Barkod Okutma veya Ürün Arama İşlemi
+        // Barkod Okutma İşlemi (Sıfır Gecikme & Kesin Eşleşme)
         async function handleBarcodeOrSearch() {
             const input = document.getElementById('posBarcodeInput');
-            const query = (input?.value || '').trim();
+            const barcode = (input?.value || '').trim();
 
-            if (!query) {
-                openProductCatalogModal();
+            if (!barcode) {
+                playPosSound('error');
+                showPosToast('Lütfen bir barkod okutunuz veya yazınız.', 'warning');
+                input?.focus();
                 return;
             }
 
-            // 1. Önce yerel ürün önbelleğinde tam barkod eşleşmesi ara (Sıfır gecikme!)
-            const localExact = ALL_PRODUCTS.find(p => p.barcode === query);
+            // Barkod yalnızca rakamlardan (sayı) oluşmalıdır
+            if (!/^\d+$/.test(barcode)) {
+                playPosSound('error');
+                showPosToast('Barkod yalnızca sayılardan oluşmalıdır! İsimle aramak için [F3] Ürün Rehberi\'ni kullanabilirsiniz.', 'danger');
+                input.select();
+                return;
+            }
+
+            // 1. Önce yerel ürün önbelleğinde tam barkod eşleşmesi ara (0 ms!)
+            const localExact = ALL_PRODUCTS.find(p => p.barcode === barcode);
             if (localExact) {
                 input.value = '';
                 const qty = consumeRequestedQty();
@@ -1617,37 +1845,32 @@
                 return;
             }
 
-            // 2. Terazi barkodu (27/28 ile başlayan 13 hane) veya isim araması için sunucuya sor
+            // 2. Terazi barkodu (27/28 ile başlayan 13 hane) veya sunucuda tam barkod sorgula
             try {
-                const res = await fetch(`/Pos/LookupProduct?query=${encodeURIComponent(query)}`);
+                const res = await fetch(`/Pos/LookupProduct?query=${encodeURIComponent(barcode)}`);
                 const data = await res.json();
 
-                if (!data.success) {
+                if (!data.success || !data.exactMatch || !data.product) {
                     playPosSound('error');
-                    showPosToast(data.message || 'Ürün bulunamadı!', 'danger');
+                    showPosToast(data.message || 'Kayıtlı barkod bulunamadı!', 'danger');
                     input.select();
                     return;
                 }
 
                 input.value = '';
-                if (data.exactMatch && data.product) {
-                    const qty = consumeRequestedQty();
-                    if (data.isScaleBarcode) {
-                        addProductToBasket(data.product, qty, data.calculatedUnitPrice, data.weightKg);
-                    } else {
-                        addProductToBasket(data.product, qty);
-                    }
-                } else if (data.products && data.products.length > 0) {
-                    // Birden fazla sonuç varsa Ürün Rehberi modalını bu filtreyle aç
-                    openProductCatalogModal(query);
+                const qty = consumeRequestedQty();
+                if (data.isScaleBarcode) {
+                    addProductToBasket(data.product, data.weightKg, data.product.salePrice, data.weightKg);
+                } else {
+                    addProductToBasket(data.product, qty);
                 }
             } catch (err) {
                 playPosSound('error');
-                showPosToast('Ürün sorgulanırken bağlantı hatası oluştu.', 'danger');
+                showPosToast('Barkod sorgulanırken bağlantı hatası oluştu.', 'danger');
             }
         }
 
-        // Ürünü Sepete Ekle (Stok & Pasiflik Kontrollü)
+        // Ürünü Sepete Ekle (Stok & Pasiflik Kontrollü, Ondalık Gramaj Destekli)
         function addProductToBasket(product, qty = 1, customUnitPrice = null, weightKg = null) {
             if (!product.isActive || product.stockQuantity <= 0) {
                 playPosSound('error');
@@ -1657,6 +1880,9 @@
 
             const tab = getCurrentTab();
             const isWeighted = weightKg !== null && weightKg > 0;
+            const effectiveQty = isWeighted
+                ? Math.round(weightKg * 1000) / 1000
+                : Math.round((Number(qty) || 1) * 1000) / 1000;
             const unitPrice = customUnitPrice !== null ? customUnitPrice : product.salePrice;
 
             // Aynı ürün sepette varsa (tartılı değilse) miktarını artır
@@ -1664,15 +1890,19 @@
                 ? tab.items.findIndex(i => !i.isMisc && i.productId === product.id && !i.weightKg)
                 : -1;
 
-            const currentInBasket = existingIdx >= 0 ? tab.items[existingIdx].quantity : 0;
-            if (currentInBasket + qty > product.stockQuantity) {
+            // Bu ürüne ait sepetteki toplam miktar (tartılı satırlar dahil)
+            const totalInBasketForProduct = tab.items
+                .filter(i => !i.isMisc && i.productId === product.id)
+                .reduce((sum, i) => sum + i.quantity, 0);
+
+            if (Math.round((totalInBasketForProduct + effectiveQty) * 1000) / 1000 > product.stockQuantity) {
                 playPosSound('error');
-                showPosToast(`<strong>${product.name}</strong> için yeterli stok yok! Mevcut Stok: <strong>${product.stockQuantity} ${product.unit}</strong>`, 'danger');
+                showPosToast(`<strong>${product.name}</strong> için yeterli stok yok! Mevcut Stok: <strong>${formatQty(product.stockQuantity)} ${product.unit}</strong>`, 'danger');
                 return;
             }
 
             if (existingIdx >= 0) {
-                tab.items[existingIdx].quantity += qty;
+                tab.items[existingIdx].quantity = Math.round((tab.items[existingIdx].quantity + effectiveQty) * 1000) / 1000;
                 selectedRowIndex = existingIdx;
             } else {
                 tab.items.push({
@@ -1680,12 +1910,12 @@
                     barcode: product.barcode,
                     productName: product.name,
                     unit: product.unit || 'Adet',
-                    quantity: qty,
+                    quantity: effectiveQty,
                     unitPrice: unitPrice,
                     taxRate: product.taxRate || 20,
                     stockQuantity: product.stockQuantity,
                     isMisc: false,
-                    weightKg: weightKg
+                    weightKg: isWeighted ? effectiveQty : null
                 });
                 selectedRowIndex = tab.items.length - 1;
             }
@@ -1738,27 +1968,37 @@
                     : (payNames[tab.paymentMethod] || 'Nakit');
             }
 
-            // Paket servis rozeti
-            document.getElementById('posDeliveryBadge')?.classList.toggle('d-none', !tab.isDelivery);
-
             if (tab.items.length === 0) {
                 selectedRowIndex = -1;
                 tbody.innerHTML = `
                     <div class="pos-empty-basket">
                         <div class="pos-empty-icon">
                             <i class="bi bi-upc-scan"></i>
+                            <span class="pos-empty-laser"></span>
                         </div>
                         <div class="fw-bold text-white fs-5 mb-1">Sepet Hazır – Barkod Okutun</div>
-                        <p class="text-secondary small mb-3">
-                            Barkod okuyucu ile ürün okutabilir, sol üstten ürün arayabilir veya üstteki <strong>Hızlı Okut</strong> çiplerine tıklayabilirsiniz.
+                        <p class="text-secondary small mb-3 pos-empty-desc">
+                            Barkod okutabilir, üstteki <strong>Hızlı Satış</strong> butonlarını kullanabilir veya ürün adıyla arayabilirsiniz.
                         </p>
-                        <div class="d-flex gap-2 justify-content-center flex-wrap">
-                            <button type="button" class="btn btn-sm btn-outline-warning" onclick="openProductCatalogModal()">
-                                <i class="bi bi-search me-1"></i>Ürün Rehberini Aç [F3]
+                        <div class="d-flex gap-2 justify-content-center flex-wrap mb-3">
+                            <button type="button" class="pos-empty-action-btn btn-empty-search" onclick="openProductCatalogModal()">
+                                <i class="bi bi-search"></i>
+                                <span>Ürün Adına Göre Ara</span>
+                                <kbd class="pos-empty-kbd">F3</kbd>
                             </button>
-                            <button type="button" class="btn btn-sm btn-outline-info" onclick="openScaleModal()">
-                                <i class="bi bi-speedometer me-1"></i>Terazi / Tartım Simülatörü
+                            <button type="button" class="pos-empty-action-btn btn-empty-scale" onclick="openScaleModal()">
+                                <i class="bi bi-speedometer2"></i>
+                                <span>Terazi / Tartılı Ürün</span>
                             </button>
+                        </div>
+                        <div class="pos-empty-shortcuts">
+                            <span><kbd>F1</kbd> Satış</span>
+                            <span class="shortcut-dot">&bull;</span>
+                            <span><kbd>F3</kbd> Ürün Ara</span>
+                            <span class="shortcut-dot">&bull;</span>
+                            <span><kbd>F11</kbd> Fiyat Gör</span>
+                            <span class="shortcut-dot">&bull;</span>
+                            <span><kbd>F12</kbd> Muhtelif</span>
                         </div>
                     </div>`;
             } else {
@@ -1769,8 +2009,10 @@
                 tbody.innerHTML = tab.items.map((item, idx) => {
                     const lineTotal = (item.unitPrice * item.quantity);
                     const isSelected = idx === selectedRowIndex;
-                    const weightTag = item.weightKg
-                        ? `<span class="badge bg-info bg-opacity-25 text-info ms-2"><i class="bi bi-speedometer me-1"></i>${item.weightKg.toFixed(3)} Kg</span>`
+                    const isWeightedRow = item.weightKg !== null && item.weightKg > 0;
+                    const stepDelta = isWeightedRow ? 0.1 : 1;
+                    const weightTag = isWeightedRow
+                        ? `<span class="badge bg-info bg-opacity-25 text-info ms-2"><i class="bi bi-speedometer2 me-1"></i>${item.quantity.toFixed(3)} ${item.unit || 'Kg'}</span>`
                         : '';
                     const miscTag = item.isMisc
                         ? `<span class="badge bg-warning bg-opacity-25 text-warning ms-2">Muhtelif</span>`
@@ -1786,42 +2028,47 @@
                                     ${miscTag}
                                 </div>
                                 <div class="small text-secondary" style="font-size: 0.72rem;">
-                                    KDV %${item.taxRate} ${!item.isMisc ? `· Stok: ${item.stockQuantity} ${item.unit || 'Adet'}` : ''}
+                                    KDV %${item.taxRate} ${!item.isMisc ? `· Stok: ${formatQty(item.stockQuantity)} ${item.unit || 'Adet'}` : ''}
                                 </div>
                             </div>
                             <div class="col-price text-end font-monospace text-light">
-                                ${formatMoney(item.unitPrice)} ₺
+                                ${formatMoney(item.unitPrice)} ₺${isWeightedRow ? `<small class="text-secondary">/${item.unit || 'Kg'}</small>` : ''}
                             </div>
                             <div class="col-qty text-center" onclick="event.stopPropagation()">
                                 <div class="pos-row-qty-ctrl">
-                                    <button type="button" class="qty-step-btn" onclick="changeItemQty(${idx}, -1)">−</button>
-                                    <span class="qty-val">${item.quantity}</span>
-                                    <button type="button" class="qty-step-btn" onclick="changeItemQty(${idx}, 1)">+</button>
+                                    <button type="button" class="qty-step-btn" onclick="changeItemQty(${idx}, -${stepDelta})">−</button>
+                                    <span class="qty-val">${isWeightedRow ? item.quantity.toFixed(3) : formatQty(item.quantity)}</span>
+                                    <button type="button" class="qty-step-btn" onclick="changeItemQty(${idx}, ${stepDelta})">+</button>
                                 </div>
                             </div>
                             <div class="col-total text-end fw-bold font-monospace text-emerald fs-6">
-                                ${formatMoney(lineTotal)} ₺
+                                ${formatMoney(Math.round(lineTotal * 100) / 100)} ₺
                             </div>
                         </div>`;
                 }).join('');
             }
 
             // Toplamları Hesapla
-            const subTotal = tab.items.reduce((sum, i) => sum + (i.unitPrice * i.quantity), 0);
+            const subTotal = tab.items.reduce((sum, i) => sum + (Math.round(i.unitPrice * i.quantity * 100) / 100), 0);
             if (tab.discount > subTotal) tab.discount = subTotal;
             const netTotal = Math.max(0, subTotal - (tab.discount || 0));
             const totalUnits = tab.items.reduce((sum, i) => sum + i.quantity, 0);
             const totalTax = tab.items.reduce((sum, i) => {
-                const line = i.unitPrice * i.quantity;
+                const line = Math.round(i.unitPrice * i.quantity * 100) / 100;
                 return sum + (line - (line / (1 + (i.taxRate / 100))));
             }, 0);
 
             document.getElementById('posGrandTotalText').textContent = formatMoney(netTotal);
 
             const discBadge = document.getElementById('posDiscountBadge');
+            const discText = document.getElementById('posDiscountAmountText');
             if (discBadge) {
                 if (tab.discount > 0) {
-                    discBadge.textContent = `İndirim: -${formatMoney(tab.discount)} ₺`;
+                    if (discText) {
+                        discText.textContent = `İndirim: -${formatMoney(tab.discount)} ₺`;
+                    } else {
+                        discBadge.textContent = `İndirim: -${formatMoney(tab.discount)} ₺`;
+                    }
                     discBadge.classList.remove('d-none');
                 } else {
                     discBadge.classList.add('d-none');
@@ -1830,7 +2077,7 @@
 
             // Alt bilgi çubuğu
             document.getElementById('footerItemCount').textContent = tab.items.length;
-            document.getElementById('footerTotalUnits').textContent = totalUnits;
+            document.getElementById('footerTotalUnits').textContent = formatQty(totalUnits);
             document.getElementById('footerSubTotal').textContent = `${formatMoney(subTotal)} ₺`;
             document.getElementById('footerTaxAmount').textContent = `${formatMoney(totalTax)} ₺`;
         }
@@ -1845,16 +2092,24 @@
             const item = tab.items[idx];
             if (!item) return;
 
-            const newQty = item.quantity + delta;
+            const newQty = Math.round((item.quantity + delta) * 1000) / 1000;
             if (newQty <= 0) {
                 tab.items.splice(idx, 1);
             } else {
-                if (!item.isMisc && newQty > item.stockQuantity) {
-                    playPosSound('error');
-                    showPosToast(`Mevcut stok sınırı aşıldı! En fazla <strong>${item.stockQuantity}</strong> adet eklenebilir.`, 'danger');
-                    return;
+                if (!item.isMisc) {
+                    const otherLinesQty = tab.items
+                        .filter((it, i) => i !== idx && !it.isMisc && it.productId === item.productId)
+                        .reduce((s, it) => s + it.quantity, 0);
+                    if (Math.round((otherLinesQty + newQty) * 1000) / 1000 > item.stockQuantity) {
+                        playPosSound('error');
+                        showPosToast(`Mevcut stok sınırı aşıldı! En fazla <strong>${formatQty(item.stockQuantity)} ${item.unit || 'Adet'}</strong> eklenebilir.`, 'danger');
+                        return;
+                    }
                 }
                 item.quantity = newQty;
+                if (item.weightKg !== null && item.weightKg > 0) {
+                    item.weightKg = newQty;
+                }
             }
 
             selectedRowIndex = idx;
@@ -1884,8 +2139,7 @@
             if (tab.items.length === 0) return;
             tab.items = [];
             tab.discount = 0;
-            tab.isDelivery = false;
-            tab.deliveryInfo = {};
+            tab.customerId = null;
             selectedRowIndex = -1;
             saveTabsToStorage();
             renderSaleTabs();
@@ -2782,11 +3036,7 @@
                     note: i.note || '',
                     approvalCode: i.approvalCode || null
                 })) : null),
-                isDelivery: tab.isDelivery || false,
-                customerName: tab.deliveryInfo?.customerName || null,
-                customerPhone: tab.deliveryInfo?.customerPhone || null,
-                deliveryAddress: tab.deliveryInfo?.deliveryAddress || null,
-                saleNote: tab.deliveryInfo?.saleNote || null
+                isDelivery: false
             };
 
             try {
@@ -2809,6 +3059,11 @@
                 // Başarılı Satış!
                 playPosSound('success');
                 lastCompletedReceipt = data.receipt;
+
+                // Yeni kesilen fişi İade [F5] listesindeki son satışların en başına ekle (en fazla 10 adet)
+                if (data.receipt) {
+                    RECENT_SALES = [data.receipt, ...RECENT_SALES.filter(r => r.saleId !== data.receipt.saleId)].slice(0, 10);
+                }
 
                 // Bellekteki ürün stoklarını ve 0 stok pasiflik durumunu anında güncelle
                 if (Array.isArray(data.updatedStocks)) {
@@ -2845,8 +3100,6 @@
                 tab.discount = 0;
                 tab.customerId = null;
                 if (tab.paymentMethod === 5) tab.paymentMethod = 1;
-                tab.isDelivery = false;
-                tab.deliveryInfo = {};
                 selectedRowIndex = -1;
                 saveTabsToStorage();
                 renderSaleTabs();
@@ -2908,30 +3161,291 @@
             }
         }
 
-        // Dijital Terazi Simülatörü
+        // =========================================================================
+        // DİJİTAL TERAZİ & WEB SERIAL API (RS232 / USB CANLI OKUMA + MANUEL YEDEK)
+        // =========================================================================
+        function refreshScaleProductOptions() {
+            const weighables = ALL_PRODUCTS.filter(p => p.isWeighable && p.isActive && p.stockQuantity > 0);
+            const emptyBox = document.getElementById('scaleNoProductsBox');
+            const formArea = document.getElementById('scaleFormArea');
+            const selEl = document.getElementById('scaleProductSelect');
+
+            if (weighables.length === 0) {
+                emptyBox?.classList.remove('d-none');
+                formArea?.classList.add('d-none');
+                document.getElementById('scaleDisplayWeight').textContent = '0.000';
+                document.getElementById('scaleDisplayUnitPrice').textContent = '0,00';
+                document.getElementById('scaleDisplayTotal').textContent = '0,00';
+                return;
+            }
+
+            emptyBox?.classList.add('d-none');
+            formArea?.classList.remove('d-none');
+
+            const prevVal = scaleProductTomSelect ? scaleProductTomSelect.getValue() : (selEl?.value || '');
+            const optionsData = weighables.map(p => ({
+                value: String(p.id),
+                text: `${p.name} (${formatMoney(p.salePrice)} ₺ / ${p.unit || 'Kg'})`,
+                name: p.name,
+                price: p.salePrice,
+                unit: p.unit || 'Kg',
+                stock: p.stockQuantity
+            }));
+
+            if (scaleProductTomSelect) {
+                scaleProductTomSelect.clear(true);
+                scaleProductTomSelect.clearOptions();
+                scaleProductTomSelect.addOptions(optionsData);
+            } else if (selEl && typeof TomSelect !== 'undefined') {
+                scaleProductTomSelect = new TomSelect(selEl, {
+                    dropdownParent: 'body',
+                    create: false,
+                    maxItems: 1,
+                    maxOptions: null,
+                    options: optionsData,
+                    valueField: 'value',
+                    labelField: 'text',
+                    searchField: ['name', 'text'],
+                    placeholder: 'Tartılabilir ürün arayın veya seçin...',
+                    render: {
+                        option: function (data, escape) {
+                            return `<div class="option d-flex align-items-center justify-content-between gap-2">
+                                        <div>
+                                            <div class="fw-semibold text-white">${escape(data.name)}</div>
+                                            <small class="text-secondary" style="font-size:0.72rem;">Stok: ${formatQty(data.stock)} ${escape(data.unit)}</small>
+                                        </div>
+                                        <span class="badge bg-info bg-opacity-20 text-info font-monospace">${formatMoney(data.price)} ₺/${escape(data.unit)}</span>
+                                    </div>`;
+                        },
+                        item: function (data, escape) {
+                            return `<div class="item">${escape(data.name)} <span class="text-info ms-1 font-monospace">(${formatMoney(data.price)} ₺/${escape(data.unit)})</span></div>`;
+                        },
+                        no_results: function () {
+                            return '<div class="no-results text-secondary py-2">Eşleşen tartılabilir ürün bulunamadı.</div>';
+                        }
+                    },
+                    onChange: function () {
+                        updateScaleCalculation();
+                    }
+                });
+            }
+
+            if (scaleProductTomSelect) {
+                const targetId = weighables.some(p => String(p.id) === prevVal) ? prevVal : String(weighables[0].id);
+                scaleProductTomSelect.setValue(targetId, true);
+            }
+        }
+
         function openScaleModal() {
+            refreshScaleProductOptions();
+            updateScaleSerialUi();
             updateScaleCalculation();
             bootstrap.Modal.getOrCreateInstance(document.getElementById('scaleSimulatorModal')).show();
         }
 
         function setScaleGrams(g) {
-            document.getElementById('scaleGramsInput').value = g;
+            const inp = document.getElementById('scaleGramsInput');
+            if (inp) inp.value = g;
             updateScaleCalculation();
         }
 
-        function setRandomScaleGrams() {
-            const randomGrams = Math.floor((Math.random() * 18 + 2)) * 100 + (Math.random() > 0.5 ? 50 : 0);
-            setScaleGrams(randomGrams);
+        function tareScale() {
+            if (scaleSerialPort) {
+                scaleTareGrams = scaleLastRawGrams;
+            } else {
+                const currentManual = parseFloat(document.getElementById('scaleGramsInput')?.value || '0') || 0;
+                scaleTareGrams = Math.max(0, Math.round(currentManual));
+                const inp = document.getElementById('scaleGramsInput');
+                if (inp) inp.value = 0;
+            }
+            updateTareUi();
+            updateScaleCalculation();
+            showPosToast(`Terazi darası alındı (${scaleTareGrams} gr).`, 'info');
+        }
+
+        function clearScaleTare() {
+            scaleTareGrams = 0;
+            if (scaleSerialPort && scaleLastRawGrams > 0) {
+                const inp = document.getElementById('scaleGramsInput');
+                if (inp) inp.value = scaleLastRawGrams;
+            }
+            updateTareUi();
+            updateScaleCalculation();
+        }
+
+        function updateTareUi() {
+            const badge = document.getElementById('scaleTareBadge');
+            const resetBtn = document.getElementById('scaleClearTareBtn');
+            if (scaleTareGrams > 0) {
+                if (badge) {
+                    badge.textContent = `Dara: ${scaleTareGrams} gr`;
+                    badge.classList.remove('d-none');
+                }
+                resetBtn?.classList.remove('d-none');
+            } else {
+                badge?.classList.add('d-none');
+                resetBtn?.classList.add('d-none');
+            }
+        }
+
+        function updateScaleSerialUi() {
+            const dot = document.getElementById('scaleConnDot');
+            const statusText = document.getElementById('scaleConnStatusText');
+            const subText = document.getElementById('scaleConnSubText');
+            const btn = document.getElementById('scaleSerialToggleBtn');
+            const supported = ('serial' in navigator);
+
+            if (scaleSerialPort) {
+                dot?.classList.add('connected');
+                if (statusText) statusText.textContent = 'Terazi Bağlı · Canlı Okuma';
+                if (subText) subText.textContent = 'RS232 / USB portundan ağırlık anlık okunuyor';
+                if (btn) {
+                    btn.classList.add('is-connected');
+                    btn.innerHTML = '<i class="bi bi-plug-fill"></i><span>Bağlantıyı Kes</span>';
+                }
+            } else if (!supported) {
+                dot?.classList.remove('connected');
+                if (statusText) statusText.textContent = 'Manuel Giriş Modu';
+                if (subText) subText.textContent = 'Web Serial için Chrome veya Edge kullanınız';
+                if (btn) {
+                    btn.classList.remove('is-connected');
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="bi bi-slash-circle"></i><span>Desteklenmiyor</span>';
+                }
+            } else {
+                dot?.classList.remove('connected');
+                if (statusText) statusText.textContent = 'Manuel Giriş Modu';
+                if (subText) subText.textContent = 'Fiziksel terazi bağlamak için portu seçin';
+                if (btn) {
+                    btn.classList.remove('is-connected');
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-usb-symbol"></i><span>Terazi Bağla</span>';
+                }
+            }
+        }
+
+        async function toggleSerialScaleConnection() {
+            if (!('serial' in navigator)) {
+                showPosToast('Tarayıcınız Web Serial API desteklemiyor. Lütfen Google Chrome veya Microsoft Edge kullanınız.', 'warning');
+                return;
+            }
+
+            if (scaleSerialPort) {
+                await disconnectSerialScale();
+                showPosToast('Dijital terazi bağlantısı kesildi. Manuel moda geçildi.', 'info');
+                return;
+            }
+
+            try {
+                const port = await navigator.serial.requestPort();
+                await port.open({ baudRate: 9600, dataBits: 8, stopBits: 1, parity: 'none' });
+                scaleSerialPort = port;
+                scaleSerialReading = true;
+                updateScaleSerialUi();
+                playPosSound('success');
+                showPosToast('Dijital terazi (RS232 / USB) başarıyla bağlandı! Canlı okuma aktif.', 'success');
+                readSerialScaleLoop();
+            } catch (err) {
+                if (err && err.name === 'NotFoundError') return; // Kullanıcı port penceresini iptal etti
+                playPosSound('error');
+                showPosToast('Teraziye bağlanılamadı: ' + (err?.message || 'Port erişim hatası'), 'danger');
+            }
+        }
+
+        async function disconnectSerialScale() {
+            scaleSerialReading = false;
+            try {
+                if (scaleSerialReader) {
+                    await scaleSerialReader.cancel();
+                    scaleSerialReader.releaseLock();
+                }
+            } catch { }
+            scaleSerialReader = null;
+            try {
+                if (scaleSerialPort) {
+                    await scaleSerialPort.close();
+                }
+            } catch { }
+            scaleSerialPort = null;
+            updateScaleSerialUi();
+        }
+
+        function parseScaleSerialLine(line) {
+            if (!line) return null;
+            const cleaned = line.trim().toLowerCase().replace(',', '.');
+            // Örnek formatlar: "ST,GS,+00.750kg", "WT: 1.250 kg", "500 g", "0.750"
+            const kgMatch = cleaned.match(/([+-]?\d+(?:\.\d+)?)\s*kg/);
+            if (kgMatch) {
+                const kg = parseFloat(kgMatch[1]);
+                if (!isNaN(kg) && kg >= 0) return Math.round(kg * 1000);
+            }
+            const grMatch = cleaned.match(/([+-]?\d+(?:\.\d+)?)\s*(?:gr|g)\b/);
+            if (grMatch) {
+                const gr = parseFloat(grMatch[1]);
+                if (!isNaN(gr) && gr >= 0) return Math.round(gr);
+            }
+            const numMatch = cleaned.match(/([+-]?\d+\.\d+)/);
+            if (numMatch) {
+                const val = parseFloat(numMatch[1]);
+                if (!isNaN(val) && val >= 0) return Math.round(val * 1000);
+            }
+            return null;
+        }
+
+        async function readSerialScaleLoop() {
+            if (!scaleSerialPort || !scaleSerialPort.readable) return;
+            const decoder = new TextDecoderStream();
+            const readableClosed = scaleSerialPort.readable.pipeTo(decoder.writable);
+            scaleSerialReader = decoder.readable.getReader();
+            let buffer = '';
+
+            try {
+                while (scaleSerialReading) {
+                    const { value, done } = await scaleSerialReader.read();
+                    if (done) break;
+                    if (!value) continue;
+
+                    buffer += value;
+                    const lines = buffer.split(/[\r\n]+/);
+                    buffer = lines.pop() || '';
+
+                    for (const line of lines) {
+                        const rawGrams = parseScaleSerialLine(line);
+                        if (rawGrams !== null) {
+                            scaleLastRawGrams = rawGrams;
+                            const netGrams = Math.max(0, rawGrams - scaleTareGrams);
+                            const inp = document.getElementById('scaleGramsInput');
+                            if (inp && String(inp.value) !== String(netGrams)) {
+                                inp.value = netGrams;
+                                updateScaleCalculation();
+                            }
+                        }
+                    }
+                }
+            } catch (err) {
+                if (scaleSerialReading) {
+                    showPosToast('Terazi bağlantısı koptu. Manuel girişe geçildi.', 'warning');
+                }
+            } finally {
+                try { scaleSerialReader?.releaseLock(); } catch { }
+                scaleSerialReader = null;
+                try { await readableClosed.catch(() => { }); } catch { }
+                if (scaleSerialReading) {
+                    await disconnectSerialScale();
+                }
+            }
         }
 
         function updateScaleCalculation() {
-            const sel = document.getElementById('scaleProductSelect');
-            const opt = sel?.selectedOptions[0];
-            const prodId = parseInt(sel?.value || '1', 10);
-            const unitPrice = parseFlexibleMoney(opt?.getAttribute('data-price') || '0');
-            const grams = parseInt(document.getElementById('scaleGramsInput')?.value || '500', 10);
+            const prodId = parseInt(
+                (scaleProductTomSelect ? scaleProductTomSelect.getValue() : document.getElementById('scaleProductSelect')?.value) || '0',
+                10
+            );
+            const prod = ALL_PRODUCTS.find(p => p.id === prodId);
+            const grams = Math.max(0, parseFloat(document.getElementById('scaleGramsInput')?.value || '0') || 0);
 
-            const weightKg = Math.max(0.01, grams / 1000);
+            const weightKg = Math.round((grams / 1000) * 1000) / 1000;
+            const unitPrice = prod ? prod.salePrice : 0;
             const total = Math.round(unitPrice * weightKg * 100) / 100;
 
             document.getElementById('scaleDisplayWeight').textContent = weightKg.toFixed(3);
@@ -2939,23 +3453,38 @@
             document.getElementById('scaleDisplayTotal').textContent = formatMoney(total);
             document.getElementById('hwScaleWeightText').textContent = `${weightKg.toFixed(3)} kg`;
 
-            // 27 + 5 hane prodId + 5 hane gram + 0
-            const idPad = String(prodId).padStart(5, '0').slice(-5);
-            const grPad = String(Math.min(99999, Math.max(1, grams))).padStart(5, '0');
-            document.getElementById('scaleGeneratedBarcode').textContent = `27${idPad}${grPad}0`;
+            const stockHint = document.getElementById('scaleSelectedStockHint');
+            const stockVal = document.getElementById('scaleSelectedStockVal');
+            if (prod && stockHint && stockVal) {
+                stockHint.classList.remove('d-none');
+                stockVal.textContent = `${formatQty(prod.stockQuantity)} ${prod.unit || 'Kg'}`;
+                stockVal.className = weightKg > prod.stockQuantity ? 'text-danger fw-bold' : 'text-white fw-bold';
+            } else {
+                stockHint?.classList.add('d-none');
+            }
         }
 
         function sendScaleItemToBasket() {
-            const sel = document.getElementById('scaleProductSelect');
-            const prodId = parseInt(sel?.value || '0', 10);
-            const grams = parseInt(document.getElementById('scaleGramsInput')?.value || '500', 10);
+            const prodId = parseInt(
+                (scaleProductTomSelect ? scaleProductTomSelect.getValue() : document.getElementById('scaleProductSelect')?.value) || '0',
+                10
+            );
+            const grams = parseFloat(document.getElementById('scaleGramsInput')?.value || '0') || 0;
             const prod = ALL_PRODUCTS.find(p => p.id === prodId);
 
-            if (!prod) return;
-            const weightKg = Math.round((grams / 1000) * 1000) / 1000;
-            const calcPrice = Math.round(prod.salePrice * weightKg * 100) / 100;
+            if (!prod) {
+                playPosSound('error');
+                showPosToast('Lütfen tartılacak bir ürün seçiniz.', 'warning');
+                return;
+            }
+            if (grams <= 0) {
+                playPosSound('error');
+                showPosToast('Ağırlık 0 gramdan büyük olmalıdır.', 'danger');
+                return;
+            }
 
-            addProductToBasket(prod, 1, calcPrice, weightKg);
+            const weightKg = Math.round((grams / 1000) * 1000) / 1000;
+            addProductToBasket(prod, weightKg, prod.salePrice, weightKg);
             bootstrap.Modal.getInstance(document.getElementById('scaleSimulatorModal'))?.hide();
         }
 
@@ -2965,6 +3494,9 @@
         function openProductCatalogModal(initialQuery = '') {
             const searchInp = document.getElementById('catalogSearchInput');
             if (searchInp) searchInp.value = initialQuery;
+            if (!initialQuery && catalogCategoryTomSelect) {
+                catalogCategoryTomSelect.clear();
+            }
             filterCatalogModal();
             const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('productCatalogModal'));
             modal.show();
@@ -2977,18 +3509,45 @@
             const tbody = document.getElementById('catalogModalTableBody');
             if (!tbody) return;
 
+            const hasFilter = !!(q || catId);
+            const resetBtn = document.getElementById('catalogResetBtn');
+            if (resetBtn) {
+                if (hasFilter) {
+                    resetBtn.classList.remove('d-none');
+                    resetBtn.style.display = 'inline-flex';
+                } else {
+                    resetBtn.classList.add('d-none');
+                    resetBtn.style.display = 'none';
+                }
+            }
+
             const filtered = ALL_PRODUCTS.filter(p => {
                 if (p.barcode === '9999999999999') return false;
+                if (!p.isActive) return false;
                 const matchCat = !catId || String(p.categoryId) === catId;
-                const matchQ = !q || p.name.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q);
+                const matchQ = !q || p.name.toLowerCase().includes(q);
                 return matchCat && matchQ;
             });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="text-center text-secondary py-4">
+                            <i class="bi bi-inbox fs-3 d-block mb-2 text-warning opacity-75"></i>
+                            <div class="fw-semibold text-white mb-1">Eşleşen aktif ürün bulunamadı.</div>
+                            <small class="text-secondary" style="font-size: 0.82rem;">
+                                <i class="bi bi-info-circle text-info me-1"></i>(Ürün sistemde kayıtlı olsa bile stoğu 0 veya pasif durumda olabilir)
+                            </small>
+                        </td>
+                    </tr>`;
+                return;
+            }
 
             tbody.innerHTML = filtered.map(p => {
                 const canSell = p.isActive && p.stockQuantity > 0;
                 const stockBadge = canSell
                     ? `<span class="badge ${p.stockQuantity <= p.criticalStockLevel ? 'bg-warning text-dark' : 'bg-success'}">${p.stockQuantity} ${p.unit}</span>`
-                    : `<span class="badge bg-danger">0 ${p.unit} (Pasif)</span>`;
+                    : `<span class="badge bg-danger">0 ${p.unit} (Tükendi)</span>`;
 
                 return `
                     <tr>
@@ -3016,57 +3575,194 @@
             bootstrap.Modal.getInstance(document.getElementById('productCatalogModal'))?.hide();
         }
 
+        function resetCatalogFilter() {
+            const searchInp = document.getElementById('catalogSearchInput');
+            if (searchInp) searchInp.value = '';
+            if (catalogCategoryTomSelect) {
+                catalogCategoryTomSelect.clear();
+            } else {
+                const catEl = document.getElementById('catalogCategoryFilter');
+                if (catEl) catEl.value = '';
+            }
+            const resetBtn = document.getElementById('catalogResetBtn');
+            if (resetBtn) {
+                resetBtn.classList.add('d-none');
+                resetBtn.style.display = 'none';
+            }
+            filterCatalogModal();
+            searchInp?.focus();
+        }
+
         // Fiyat Gör [F11]
+        let currentPriceCheckCandidates = [];
+
         function openPriceCheckModal() {
-            document.getElementById('priceCheckInput').value = '';
-            document.getElementById('priceCheckResultBox').classList.add('d-none');
+            const inp = document.getElementById('priceCheckInput');
+            if (inp) inp.value = '';
+            currentPriceCheckCandidates = [];
+            document.getElementById('priceCheckCandidatesBox')?.classList.add('d-none');
+            document.getElementById('priceCheckResultBox')?.classList.add('d-none');
             const m = bootstrap.Modal.getOrCreateInstance(document.getElementById('priceCheckModal'));
             m.show();
-            setTimeout(() => document.getElementById('priceCheckInput')?.focus(), 200);
+            setTimeout(() => {
+                if (inp) {
+                    inp.focus();
+                    inp.select();
+                }
+            }, 200);
         }
 
         function lookupPriceCheck() {
             const q = (document.getElementById('priceCheckInput')?.value || '').trim().toLowerCase();
-            if (!q) return;
+            const candidatesBox = document.getElementById('priceCheckCandidatesBox');
+            const resultBox = document.getElementById('priceCheckResultBox');
+            if (!q) {
+                candidatesBox?.classList.add('d-none');
+                resultBox?.classList.add('d-none');
+                return;
+            }
 
-            const found = ALL_PRODUCTS.find(p => p.barcode.toLowerCase() === q || p.name.toLowerCase().includes(q));
-            const box = document.getElementById('priceCheckResultBox');
-            if (!found) {
+            // Aday ürünleri filtrele (Yalnızca rakam -> Barkod startsWith; harf -> Ürün adı includes)
+            const isNumericQuery = /^\d+$/.test(q);
+            const matches = ALL_PRODUCTS.filter(p => {
+                if (p.barcode === '9999999999999') return false;
+                return isNumericQuery
+                    ? (p.barcode && p.barcode.startsWith(q))
+                    : p.name.toLowerCase().includes(q);
+            });
+
+            if (matches.length === 0) {
                 playPosSound('error');
                 showPosToast('Sorgulanan barkod veya ürün bulunamadı.', 'danger');
-                box.classList.add('d-none');
+                candidatesBox?.classList.add('d-none');
+                resultBox?.classList.add('d-none');
                 return;
             }
 
             playPosSound('beep');
-            document.getElementById('pcCategoryBadge').textContent = found.categoryName;
+            currentPriceCheckCandidates = matches;
+
+            // 1. Tam barkod eşleşmesi (tek ürün ise doğrudan göster)
+            const exactBarcodeMatch = isNumericQuery ? matches.find(p => p.barcode === q) : null;
+            if (exactBarcodeMatch && matches.length === 1) {
+                candidatesBox?.classList.add('d-none');
+                displayPriceCheckProduct(exactBarcodeMatch);
+                return;
+            }
+
+            // 2. Tek bir ürün eşleştiyse
+            if (matches.length === 1) {
+                candidatesBox?.classList.add('d-none');
+                displayPriceCheckProduct(matches[0]);
+                return;
+            }
+
+            // 3. Birden fazla ürün eşleştiyse (örn. 'te' yazınca 'test' ve 'testingo')
+            const exactNameMatch = matches.find(p => p.name.toLowerCase() === q);
+            const defaultSelected = exactBarcodeMatch || exactNameMatch || matches[0];
+
+            renderPriceCheckCandidates(defaultSelected.id);
+            displayPriceCheckProduct(defaultSelected);
+            candidatesBox?.classList.remove('d-none');
+        }
+
+        function renderPriceCheckCandidates(activeId) {
+            const listEl = document.getElementById('pcCandidatesList');
+            const countEl = document.getElementById('pcCandidatesCount');
+            if (!listEl) return;
+
+            if (countEl) {
+                countEl.textContent = `${currentPriceCheckCandidates.length} Ürün Bulundu`;
+            }
+
+            listEl.innerHTML = currentPriceCheckCandidates.map(p => {
+                const isSelected = p.id === activeId;
+                const canSell = p.isActive && p.stockQuantity > 0;
+                return `
+                    <div class="pos-price-candidate-item ${isSelected ? 'active' : ''}" onclick="selectPriceCheckCandidate(${p.id})">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div class="text-start me-2">
+                                <div class="candidate-name fw-bold text-white d-flex align-items-center gap-2">
+                                    <span>${escapeHtml(p.name)}</span>
+                                    ${isSelected ? '<span class="badge bg-warning text-dark px-1" style="font-size: 0.65rem;">Görüntülenen</span>' : ''}
+                                </div>
+                                <div class="candidate-meta text-secondary">
+                                    <span class="font-monospace">${p.barcode}</span> &bull; 
+                                    <span class="text-info">${escapeHtml(p.categoryName || 'Genel')}</span> &bull; 
+                                    <span>Stok: ${p.stockQuantity} ${p.unit}</span>
+                                </div>
+                            </div>
+                            <div class="text-end flex-shrink-0">
+                                <div class="candidate-price text-warning fw-bold font-monospace">${formatMoney(p.salePrice)} ₺</div>
+                                <span class="badge ${canSell ? 'bg-success bg-opacity-20 text-success border border-success border-opacity-25' : 'bg-danger bg-opacity-20 text-danger border border-danger border-opacity-25'}" style="font-size: 0.65rem;">
+                                    ${canSell ? 'Satışta' : 'Pasif/Tükendi'}
+                                </span>
+                            </div>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function selectPriceCheckCandidate(productId) {
+            const found = currentPriceCheckCandidates.find(p => p.id === productId) || ALL_PRODUCTS.find(p => p.id === productId);
+            if (!found) return;
+            renderPriceCheckCandidates(found.id);
+            displayPriceCheckProduct(found);
+        }
+
+        function displayPriceCheckProduct(found) {
+            const catBadge = document.getElementById('pcCategoryBadge');
+            if (catBadge) {
+                catBadge.innerHTML = `<i class="bi bi-tag-fill me-1"></i><span>${escapeHtml(found.categoryName || 'Genel')}</span>`;
+            }
             document.getElementById('pcProductName').textContent = found.name;
-            document.getElementById('pcBarcodeText').textContent = `Barkod: ${found.barcode}`;
+            const barcodeText = document.getElementById('pcBarcodeText');
+            if (barcodeText) {
+                barcodeText.textContent = found.barcode;
+            }
             document.getElementById('pcPriceText').textContent = `${formatMoney(found.salePrice)} ₺`;
             document.getElementById('pcStockText').textContent = `${found.stockQuantity} ${found.unit}`;
             document.getElementById('pcTaxText').textContent = `%${found.taxRate}`;
             document.getElementById('pcStatusText').innerHTML = (found.isActive && found.stockQuantity > 0)
-                ? '<span class="text-success">Satışta (Aktif)</span>'
-                : '<span class="text-danger">Pasif / Stok Yok</span>';
+                ? '<span class="text-success"><i class="bi bi-check-circle-fill me-1"></i>Satışta (Aktif)</span>'
+                : '<span class="text-danger"><i class="bi bi-x-circle-fill me-1"></i>Pasif / Stok Yok</span>';
 
             const addBtn = document.getElementById('pcAddToBasketBtn');
-            addBtn.disabled = !(found.isActive && found.stockQuantity > 0);
-            addBtn.onclick = function () {
-                addProductToBasket(found, 1);
-                bootstrap.Modal.getInstance(document.getElementById('priceCheckModal'))?.hide();
-            };
+            if (addBtn) {
+                addBtn.disabled = !(found.isActive && found.stockQuantity > 0);
+                addBtn.onclick = function () {
+                    addProductToBasket(found, 1);
+                    bootstrap.Modal.getInstance(document.getElementById('priceCheckModal'))?.hide();
+                };
+            }
 
-            box.classList.remove('d-none');
+            const detailsBtn = document.getElementById('pcGoToDetailsBtn');
+            if (detailsBtn) {
+                detailsBtn.href = `/Products/Details/${found.id}?from=pos`;
+            }
+
+            const resultBox = document.getElementById('priceCheckResultBox');
+            resultBox?.classList.remove('d-none');
         }
 
         // Muhtelif [F12]
         function openMiscItemModal() {
-            document.getElementById('miscPriceInput').value = '';
-            document.getElementById('miscNameInput').value = 'Muhtelif Ürün';
-            document.getElementById('miscQtyInput').value = '1';
+            const priceInp = document.getElementById('miscPriceInput');
+            if (priceInp) priceInp.value = '';
+            const nameInp = document.getElementById('miscNameInput');
+            if (nameInp) nameInp.value = 'Muhtelif Ürün';
+            const qtyInp = document.getElementById('miscQtyInput');
+            if (qtyInp) qtyInp.value = '1';
+            const taxInp = document.getElementById('miscTaxInput');
+            if (taxInp) taxInp.value = '20';
             const m = bootstrap.Modal.getOrCreateInstance(document.getElementById('miscItemModal'));
             m.show();
-            setTimeout(() => document.getElementById('miscPriceInput')?.focus(), 200);
+            setTimeout(() => {
+                if (priceInp) {
+                    priceInp.focus();
+                    priceInp.select();
+                }
+            }, 200);
         }
 
         function addMiscItemToBasket() {
@@ -3100,105 +3796,892 @@
             renderSaleTabs();
             renderBasket();
             bootstrap.Modal.getInstance(document.getElementById('miscItemModal'))?.hide();
+            showPosToast(`<strong>${escapeHtml(name)}</strong> (${formatMoney(price)} ₺) sepete eklendi.`, 'success');
         }
 
         // İndirim [F6]
-        function openDiscountModal() {
+        async function openDiscountModal() {
             const tab = getCurrentTab();
-            document.getElementById('discountAmountInput').value = tab.discount || 0;
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('discountModal')).show();
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
+            // Controller tarafına sepet ve indirim kontrolü isteği at
+            try {
+                const res = await fetch('/Pos/ValidateDiscount', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': token
+                    },
+                    body: JSON.stringify({
+                        items: (tab && tab.items) ? tab.items : []
+                    })
+                });
+
+                const data = await res.json();
+                if (!data.success) {
+                    if (typeof playPosSound === 'function') playPosSound('error');
+                    showPosToast(data.message || 'Sepet boş! İndirim yapabilmek için önce sepete ürün eklemelisiniz.', 'warning');
+                    return;
+                }
+            } catch (err) {
+                if (!tab || !tab.items || tab.items.length === 0) {
+                    if (typeof playPosSound === 'function') playPosSound('error');
+                    showPosToast('Sepet boş! İndirim yapabilmek için önce sepete ürün eklemelisiniz.', 'warning');
+                    return;
+                }
+            }
+
+            const input = document.getElementById('discountAmountInput');
+            if (input) {
+                input.value = (tab && tab.discount > 0) ? tab.discount : '';
+            }
+            const modalEl = document.getElementById('discountModal');
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            setTimeout(() => {
+                if (input) {
+                    input.focus();
+                    input.select();
+                }
+            }, 200);
         }
 
-        function applyPercentDiscount(pct) {
+        async function applyPercentDiscount(pct) {
             const tab = getCurrentTab();
-            const sub = tab.items.reduce((s, i) => s + (i.unitPrice * i.quantity), 0);
-            tab.discount = Math.round((sub * (pct / 100)) * 100) / 100;
-            saveTabsToStorage();
-            renderBasket();
-            bootstrap.Modal.getInstance(document.getElementById('discountModal'))?.hide();
-            showPosToast(`Sepete <strong>%${pct}</strong> (${formatMoney(tab.discount)} ₺) indirim uygulandı.`, 'success');
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
+            try {
+                const res = await fetch('/Pos/ValidateDiscount', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': token
+                    },
+                    body: JSON.stringify({
+                        items: (tab && tab.items) ? tab.items : [],
+                        discountPercent: pct
+                    })
+                });
+
+                const data = await res.json();
+                if (!data.success) {
+                    if (typeof playPosSound === 'function') playPosSound('error');
+                    showPosToast(data.message || 'Sepet boş! İndirim uygulanamaz.', 'warning');
+                    return;
+                }
+
+                tab.discount = data.discount !== undefined ? data.discount : Math.round((data.subTotal * (pct / 100)) * 100) / 100;
+                saveTabsToStorage();
+                renderBasket();
+                bootstrap.Modal.getInstance(document.getElementById('discountModal'))?.hide();
+                if (typeof playPosSound === 'function') playPosSound('action');
+                showPosToast(`Sepete <strong>%${pct}</strong> (${formatMoney(tab.discount)} ₺) indirim uygulandı.`, 'success');
+            } catch (err) {
+                if (!tab || !tab.items || tab.items.length === 0) {
+                    if (typeof playPosSound === 'function') playPosSound('error');
+                    showPosToast('Sepet boş! İndirim uygulanamaz.', 'warning');
+                    return;
+                }
+                const sub = tab.items.reduce((s, i) => s + (i.unitPrice * i.quantity), 0);
+                tab.discount = Math.round((sub * (pct / 100)) * 100) / 100;
+                saveTabsToStorage();
+                renderBasket();
+                bootstrap.Modal.getInstance(document.getElementById('discountModal'))?.hide();
+                showPosToast(`Sepete <strong>%${pct}</strong> (${formatMoney(tab.discount)} ₺) indirim uygulandı.`, 'success');
+            }
         }
 
-        function saveAmountDiscount() {
+        async function saveAmountDiscount() {
             const tab = getCurrentTab();
             const val = parseFlexibleMoney(document.getElementById('discountAmountInput')?.value);
-            tab.discount = Math.max(0, Math.round(val * 100) / 100);
-            saveTabsToStorage();
-            renderBasket();
-            bootstrap.Modal.getInstance(document.getElementById('discountModal'))?.hide();
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
+            try {
+                const res = await fetch('/Pos/ValidateDiscount', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': token
+                    },
+                    body: JSON.stringify({
+                        items: (tab && tab.items) ? tab.items : [],
+                        discountAmount: val
+                    })
+                });
+
+                const data = await res.json();
+                if (!data.success) {
+                    if (typeof playPosSound === 'function') playPosSound('error');
+                    showPosToast(data.message || 'Sepet boş! İndirim uygulanamaz.', 'warning');
+                    return;
+                }
+
+                tab.discount = data.discount !== undefined ? data.discount : Math.max(0, Math.round(val * 100) / 100);
+                saveTabsToStorage();
+                renderBasket();
+                bootstrap.Modal.getInstance(document.getElementById('discountModal'))?.hide();
+                if (tab.discount > 0) {
+                    if (typeof playPosSound === 'function') playPosSound('action');
+                    showPosToast(`Sepete <strong>${formatMoney(tab.discount)} ₺</strong> indirim uygulandı.`, 'success');
+                } else {
+                    showPosToast('Sepet indirimi sıfırlandı.', 'info');
+                }
+            } catch (err) {
+                if (!tab || !tab.items || tab.items.length === 0) {
+                    if (typeof playPosSound === 'function') playPosSound('error');
+                    showPosToast('Sepet boş! İndirim uygulanamaz.', 'warning');
+                    return;
+                }
+                tab.discount = Math.max(0, Math.round(val * 100) / 100);
+                saveTabsToStorage();
+                renderBasket();
+                bootstrap.Modal.getInstance(document.getElementById('discountModal'))?.hide();
+            }
         }
 
-        function clearBasketDiscount() {
+        function clearBasketDiscount(e) {
+            if (e && typeof e.stopPropagation === 'function') {
+                e.stopPropagation();
+            }
             const tab = getCurrentTab();
             tab.discount = 0;
             saveTabsToStorage();
             renderBasket();
             bootstrap.Modal.getInstance(document.getElementById('discountModal'))?.hide();
+            if (typeof playPosSound === 'function') playPosSound('action');
+            showPosToast('Sepet indirimi iptal edildi.', 'info');
         }
 
-        // Paket Servis [F4]
-        function openDeliveryModal() {
-            const tab = getCurrentTab();
-            document.getElementById('delivCustomerName').value = tab.deliveryInfo?.customerName || '';
-            document.getElementById('delivCustomerPhone').value = tab.deliveryInfo?.customerPhone || '';
-            document.getElementById('delivAddress').value = tab.deliveryInfo?.deliveryAddress || '';
-            document.getElementById('delivNote').value = tab.deliveryInfo?.saleNote || '';
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('deliveryModal')).show();
+        // =========================================================================
+        // İADE & BAKİYE GERİ ÖDEME MERKEZİ [F5] (KART POS / YEMEK POS / NAKİT / CARİ / PARÇALI)
+        // =========================================================================
+        let activeRefundReceipt = null;
+        let activeRefundSteps = [];
+        let isRefundSequenceRunning = false;
+
+        async function openRefundModal() {
+            activeRefundReceipt = null;
+            activeRefundSteps = [];
+            isRefundSequenceRunning = false;
+
+            const execPanel = document.getElementById('refundExecutionPanel');
+            if (execPanel) {
+                execPanel.classList.add('d-none');
+                execPanel.innerHTML = '';
+            }
+
+            const inp = document.getElementById('refundReceiptNoInput');
+            if (inp) inp.value = '';
+
+            // Mevcut kayıtlı son 10 fişi anında listele
+            renderRecentReceiptsTable('');
+            const modalEl = document.getElementById('refundModal');
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            setTimeout(() => inp?.focus(), 220);
+
+            // Veritabanından en güncel son 10 satış fişini asenkron çek ve güncelle
+            await refreshRecentSales(10);
         }
 
-        function cancelDeliveryMode() {
-            const tab = getCurrentTab();
-            tab.isDelivery = false;
-            tab.deliveryInfo = {};
-            saveTabsToStorage();
-            renderBasket();
-            bootstrap.Modal.getInstance(document.getElementById('deliveryModal'))?.hide();
+        async function refreshRecentSales(count = 10) {
+            try {
+                const res = await fetch(`/Pos/GetRecentSales?count=${count}`);
+                const data = await res.json();
+                if (data.success && Array.isArray(data.sales)) {
+                    RECENT_SALES = data.sales;
+                    renderRecentReceiptsTable(document.getElementById('refundReceiptNoInput')?.value || '');
+                }
+            } catch (e) { }
         }
 
-        function confirmDeliveryAndCheckout() {
-            const tab = getCurrentTab();
-            const addr = (document.getElementById('delivAddress')?.value || '').trim();
-            if (!addr) {
-                showPosToast('Paket servis için lütfen teslimat adresi giriniz.', 'danger');
+        function setQuickRefundReason(reasonText, chipEl) {
+            const inp = document.getElementById('refundReasonInput');
+            if (inp) inp.value = reasonText;
+            document.querySelectorAll('.pos-refund-reason-chip').forEach(c => c.classList.remove('active'));
+            if (chipEl) chipEl.classList.add('active');
+        }
+
+        function filterRecentReceiptsTable(query) {
+            renderRecentReceiptsTable(query || '');
+        }
+
+        function getRefundPaymentBadgeHtml(rs) {
+            const pm = Number(rs.paymentMethod) || 1;
+            if (pm === 1) {
+                return `<span class="pos-pay-method-pill pay-cash"><i class="bi bi-cash-stack"></i>Nakit</span>`;
+            } else if (pm === 2) {
+                return `<span class="pos-pay-method-pill pay-card"><i class="bi bi-credit-card-2-front-fill"></i>Kredi Kartı</span>`;
+            } else if (pm === 4) {
+                return `<span class="pos-pay-method-pill pay-meal"><i class="bi bi-cup-hot-fill"></i>Yemek Kartı</span>`;
+            } else if (pm === 5) {
+                const cName = rs.customerName ? ` (${escapeHtml(rs.customerName)})` : '';
+                return `<span class="pos-pay-method-pill pay-credit"><i class="bi bi-person-vcard-fill"></i>Cari Hesap${cName}</span>`;
+            } else if (pm === 3) {
+                let subInfo = '';
+                if (Array.isArray(rs.splitDetails) && rs.splitDetails.length > 0) {
+                    const summaryParts = rs.splitDetails.map(s => `${escapeHtml(s.title)}: ${formatMoney(s.amount)}₺`).join(' + ');
+                    subInfo = `<small class="d-block text-secondary mt-1" style="font-size: 0.68rem;">${summaryParts}</small>`;
+                } else {
+                    const parts = [];
+                    if (rs.cardPaid > 0) parts.push(`Kart: ${formatMoney(rs.cardPaid)}₺`);
+                    if (rs.cashPaid > 0) parts.push(`Nakit: ${formatMoney(rs.cashPaid)}₺`);
+                    if (parts.length > 0) {
+                        subInfo = `<small class="d-block text-secondary mt-1" style="font-size: 0.68rem;">${parts.join(' + ')}</small>`;
+                    }
+                }
+                return `
+                    <div>
+                        <span class="pos-pay-method-pill pay-split"><i class="bi bi-layers-half"></i>Parçalı Ödeme (${Array.isArray(rs.splitDetails) && rs.splitDetails.length > 0 ? rs.splitDetails.length + ' Kanal' : 'Çoklu'})</span>
+                        ${subInfo}
+                    </div>`;
+            }
+            return `<span class="pos-pay-method-pill pay-cash">Nakit</span>`;
+        }
+
+        function renderRecentReceiptsTable(filterQuery = '') {
+            const tbody = document.getElementById('recentReceiptsTableBody');
+            const countBadge = document.getElementById('refundTableCountBadge');
+            if (!tbody) return;
+
+            const q = (filterQuery || '').trim().toLocaleLowerCase('tr-TR');
+            const filtered = RECENT_SALES.filter(rs => {
+                if (!q) return true;
+                const rNo = (rs.receiptNo || '').toLocaleLowerCase('tr-TR');
+                const cName = (rs.customerName || '').toLocaleLowerCase('tr-TR');
+                return rNo.includes(q) || cName.includes(q);
+            });
+
+            // En fazla son kesilen 10 satış fişini göster
+            const displayList = filtered.slice(0, 10);
+
+            if (countBadge) {
+                countBadge.textContent = q
+                    ? `${displayList.length} / ${filtered.length} Fiş`
+                    : `Son ${displayList.length} Fiş`;
+            }
+
+            if (displayList.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-secondary">
+                            <i class="bi bi-inbox fs-4 d-block mb-1"></i>
+                            Aranan kriterlere uygun yakın tarihli satış fişi bulunamadı. Yukarıdan <strong>"Fişi Getir & İade Et"</strong> butonuna basarak tüm geçmişten sorgulayabilirsiniz.
+                        </td>
+                    </tr>`;
                 return;
             }
-            tab.isDelivery = true;
-            tab.deliveryInfo = {
-                customerName: document.getElementById('delivCustomerName')?.value || '',
-                customerPhone: document.getElementById('delivCustomerPhone')?.value || '',
-                deliveryAddress: addr,
-                saleNote: document.getElementById('delivNote')?.value || ''
-            };
-            saveTabsToStorage();
-            renderBasket();
-            bootstrap.Modal.getInstance(document.getElementById('deliveryModal'))?.hide();
 
-            if (tab.items.length > 0) {
-                initiateSaleCheckout();
-            } else {
-                showPosToast('Paket servis bilgileri kaydedildi. Ürünleri okutup satışı tamamlayabilirsiniz.', 'success');
-            }
+            tbody.innerHTML = displayList.map(rs => {
+                const isSelected = activeRefundReceipt && activeRefundReceipt.saleId === rs.saleId;
+                const statusBadge = rs.isCancelled
+                    ? `<span class="badge bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50 px-2 py-1"><i class="bi bi-x-circle-fill me-1"></i>İade Edildi</span>`
+                    : `<span class="badge bg-success bg-opacity-20 text-emerald border border-success border-opacity-40 px-2 py-1"><i class="bi bi-check-circle-fill me-1"></i>Tamamlandı</span>`;
+
+                return `
+                    <tr id="refund-row-${rs.saleId}" class="${rs.isCancelled ? 'opacity-50' : ''} ${isSelected ? 'table-active' : ''}" style="${isSelected ? 'background: rgba(239, 68, 68, 0.12) !important;' : ''}">
+                        <td class="ps-3 font-monospace fw-bold text-white">${escapeHtml(rs.receiptNo)}</td>
+                        <td class="text-secondary">${escapeHtml(rs.saleDate || '')}</td>
+                        <td>${getRefundPaymentBadgeHtml(rs)}</td>
+                        <td class="text-end fw-bold text-warning fs-6">${formatMoney(rs.totalAmount)} ₺</td>
+                        <td class="text-center" id="refund-status-${rs.saleId}">${statusBadge}</td>
+                        <td class="text-end pe-3">
+                            <div class="d-inline-flex align-items-center gap-2">
+                                <button type="button" class="pos-refund-row-btn btn-row-print"
+                                        onclick="fetchAndShowReceipt(${rs.saleId})" title="80mm Fişi Görüntüle / Yazdır">
+                                    <i class="bi bi-printer-fill"></i>
+                                    <span>Fiş</span>
+                                </button>
+                                ${!rs.isCancelled ? `
+                                    <button type="button" class="pos-refund-row-btn btn-row-refund ${isSelected ? 'is-active-selection' : ''}"
+                                            id="refund-btn-${rs.saleId}"
+                                            onclick="prepareReceiptForRefund(${rs.saleId})">
+                                        <i class="bi ${isSelected ? 'bi-record-circle-fill' : 'bi-arrow-counterclockwise'}"></i>
+                                        <span>${isSelected ? 'İade Açık' : 'İade Başlat'}</span>
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </td>
+                    </tr>`;
+            }).join('');
         }
 
-        // =========================================================================
-        // İADE [F5] & YAZDIR [F2] İŞLEMLERİ
-        // =========================================================================
-        function openRefundModal() {
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('refundModal')).show();
-        }
-
-        async function refundByInputReceiptNo() {
+        async function queryReceiptForRefund() {
             const rNo = (document.getElementById('refundReceiptNoInput')?.value || '').trim();
             if (!rNo) {
-                showPosToast('Lütfen iade alınacak Fiş Numarasını giriniz.', 'danger');
+                showPosToast('Lütfen iade edilecek Fiş Numarasını giriniz veya aşağıdaki listeden seçiniz.', 'warning');
                 return;
             }
-            await processRefundSale(null, rNo);
+
+            // Önce bellekteki son fişlerde ara
+            const qLower = rNo.toLocaleLowerCase('tr-TR');
+            const localMatch = RECENT_SALES.find(r => (r.receiptNo || '').toLocaleLowerCase('tr-TR') === qLower)
+                || RECENT_SALES.find(r => (r.receiptNo || '').toLocaleLowerCase('tr-TR').includes(qLower));
+
+            if (localMatch && Array.isArray(localMatch.items) && localMatch.items.length > 0) {
+                openRefundWorkspace(localMatch);
+                return;
+            }
+
+            // Bellekte yoksa sunucudan tam detayını çek
+            try {
+                const res = await fetch(`/Pos/GetReceipt?receiptNo=${encodeURIComponent(rNo)}`);
+                const data = await res.json();
+                if (!data.success || !data.receipt) {
+                    playPosSound('error');
+                    showPosToast(data.message || 'Belirtilen numaraya ait satış fişi bulunamadı!', 'danger');
+                    return;
+                }
+                if (!RECENT_SALES.some(r => r.saleId === data.receipt.saleId)) {
+                    RECENT_SALES.unshift(data.receipt);
+                }
+                openRefundWorkspace(data.receipt);
+            } catch (e) {
+                showPosToast('Fiş sorgulanırken sunucu hatası oluştu.', 'danger');
+            }
         }
 
-        async function processRefundSale(saleId, receiptNo) {
-            const reason = (document.getElementById('refundReasonInput')?.value || 'POS Müşteri İadesi').trim();
+        async function prepareReceiptForRefund(saleId) {
+            let rcp = RECENT_SALES.find(r => r.saleId === saleId);
+            if (!rcp || !Array.isArray(rcp.items) || rcp.items.length === 0) {
+                try {
+                    const res = await fetch(`/Pos/GetReceipt?id=${saleId}`);
+                    const data = await res.json();
+                    if (data.success && data.receipt) {
+                        rcp = data.receipt;
+                        const idx = RECENT_SALES.findIndex(r => r.saleId === saleId);
+                        if (idx >= 0) RECENT_SALES[idx] = rcp;
+                    }
+                } catch (e) { }
+            }
+            if (!rcp) {
+                showPosToast('Fiş detayları yüklenemedi.', 'danger');
+                return;
+            }
+            openRefundWorkspace(rcp);
+        }
+
+        function buildRefundStepsFromReceipt(rcp) {
+            const pm = Number(rcp.paymentMethod) || 1;
+            const total = parseFlexibleMoney(rcp.totalAmount);
+            const steps = [];
+
+            if (pm === 1) {
+                steps.push({
+                    type: 'cash',
+                    title: 'Nakit Kasa İadesi',
+                    amount: total,
+                    note: 'Para çekmecesinden müşteriye nakit ödeme',
+                    originalRef: 'NAKIT-TAHSILAT',
+                    refundRef: null,
+                    status: 'pending'
+                });
+            } else if (pm === 2) {
+                const origRef = (Array.isArray(rcp.splitDetails) && rcp.splitDetails[0]?.approvalCode)
+                    ? rcp.splitDetails[0].approvalCode
+                    : 'OKC-POS';
+                steps.push({
+                    type: 'card',
+                    title: 'Kredi Kartı (Banka POS İadesi)',
+                    amount: total,
+                    note: 'Banka POS / ÖKC cihazına ters işlem (karta bakiye iadesi)',
+                    originalRef: origRef,
+                    refundRef: null,
+                    status: 'pending'
+                });
+            } else if (pm === 4) {
+                const origRef = (Array.isArray(rcp.splitDetails) && rcp.splitDetails[0]?.approvalCode)
+                    ? rcp.splitDetails[0].approvalCode
+                    : 'YMK-POS';
+                steps.push({
+                    type: 'meal',
+                    title: 'Yemek Kartı (POS Terminali İadesi)',
+                    amount: total,
+                    note: 'Yemek kartı POS cihazı üzerinden karta bakiye iadesi',
+                    originalRef: origRef,
+                    refundRef: null,
+                    status: 'pending'
+                });
+            } else if (pm === 5) {
+                steps.push({
+                    type: 'credit',
+                    title: `Cari Hesap Borç Düşümü (${rcp.customerName || 'Veresiye Müşterisi'})`,
+                    amount: total,
+                    note: 'İade tutarı müşterinin açık veresiye borç bakiyesinden düşülür',
+                    originalRef: 'CARI-BORC',
+                    refundRef: null,
+                    status: 'pending'
+                });
+            } else if (pm === 3) {
+                if (Array.isArray(rcp.splitDetails) && rcp.splitDetails.length > 0) {
+                    rcp.splitDetails.forEach((sp, idx) => {
+                        const t = (sp.type || 'card').toLowerCase();
+                        steps.push({
+                            type: t,
+                            title: sp.title || `${idx + 1}. Ödeme Kanalı`,
+                            amount: parseFlexibleMoney(sp.amount),
+                            note: sp.note || (t === 'card' ? 'Banka POS Kart İadesi' : t === 'meal' ? 'Yemek POS Kart İadesi' : t === 'credit' ? 'Cari Borç Bakiyesinden Düşüm' : 'Kasadan Nakit İade'),
+                            originalRef: sp.approvalCode || '',
+                            refundRef: null,
+                            status: 'pending'
+                        });
+                    });
+                } else {
+                    // Eski parçalı kayıtlar için CashPaid / CardPaid üzerinden adımları oluştur
+                    const cardAmt = parseFlexibleMoney(rcp.cardPaid);
+                    const cashAmt = parseFlexibleMoney(rcp.cashPaid);
+                    const creditAmt = Math.max(0, Math.round((total - cardAmt - cashAmt) * 100) / 100);
+
+                    if (cardAmt > 0) {
+                        steps.push({
+                            type: 'card',
+                            title: 'Kredi Kartı (POS İadesi)',
+                            amount: cardAmt,
+                            note: 'Parçalı ödemenin kredi kartı kısmının POS cihazından iadesi',
+                            originalRef: 'OKC-POS',
+                            refundRef: null,
+                            status: 'pending'
+                        });
+                    }
+                    if (cashAmt > 0) {
+                        steps.push({
+                            type: 'cash',
+                            title: 'Nakit (Kasa İadesi)',
+                            amount: cashAmt,
+                            note: 'Parçalı ödemenin nakit kısmının kasadan iadesi',
+                            originalRef: 'NAKIT',
+                            refundRef: null,
+                            status: 'pending'
+                        });
+                    }
+                    if (creditAmt > 0) {
+                        steps.push({
+                            type: 'credit',
+                            title: `Cari Hesap Borç Düşümü (${rcp.customerName || 'Müşteri'})`,
+                            amount: creditAmt,
+                            note: 'Parçalı ödemenin veresiye kısmının cari borçtan düşülmesi',
+                            originalRef: 'CARI',
+                            refundRef: null,
+                            status: 'pending'
+                        });
+                    }
+                }
+            }
+            return steps;
+        }
+
+        function openRefundWorkspace(rcp) {
+            if (rcp.isCancelled) {
+                playPosSound('error');
+                showPosToast(`'${rcp.receiptNo}' numaralı fiş zaten daha önce iade edilmiş!`, 'warning');
+                return;
+            }
+
+            activeRefundReceipt = rcp;
+            activeRefundSteps = buildRefundStepsFromReceipt(rcp);
+            isRefundSequenceRunning = false;
+
+            const panel = document.getElementById('refundExecutionPanel');
+            if (panel) {
+                panel.classList.remove('d-none');
+            }
+
+            renderRefundExecutionPanel();
+            renderRecentReceiptsTable(document.getElementById('refundReceiptNoInput')?.value || '');
+            panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function closeRefundWorkspace() {
+            activeRefundReceipt = null;
+            activeRefundSteps = [];
+            isRefundSequenceRunning = false;
+            const panel = document.getElementById('refundExecutionPanel');
+            if (panel) {
+                panel.classList.add('d-none');
+                panel.innerHTML = '';
+            }
+            renderRecentReceiptsTable(document.getElementById('refundReceiptNoInput')?.value || '');
+        }
+
+        function renderRefundExecutionPanel() {
+            const panel = document.getElementById('refundExecutionPanel');
+            if (!panel || !activeRefundReceipt) return;
+
+            const rcp = activeRefundReceipt;
+            const totalAmount = parseFlexibleMoney(rcp.totalAmount);
+            const totalSteps = activeRefundSteps.length;
+            const approvedSteps = activeRefundSteps.filter(s => s.status === 'approved').length;
+            const refundedSum = activeRefundSteps.filter(s => s.status === 'approved').reduce((s, i) => s + i.amount, 0);
+            const remainingSum = Math.max(0, Math.round((totalAmount - refundedSum) * 100) / 100);
+            const allApproved = approvedSteps === totalSteps && totalSteps > 0;
+            const firstPendingIdx = activeRefundSteps.findIndex(s => s.status === 'pending');
+
+            // Ürün kalemleri rozetleri
+            const itemsPillsHtml = (rcp.items || []).map(it => `
+                <span class="pos-refund-item-pill">
+                    <i class="bi bi-box-seam text-warning"></i>
+                    <strong>${it.quantity}x</strong>
+                    <span>${escapeHtml(it.productName)}</span>
+                    <span class="text-secondary">(${formatMoney(it.lineTotal !== undefined ? it.lineTotal : it.unitPrice * it.quantity)} ₺)</span>
+                </span>
+            `).join('');
+
+            // Cari hesap borç düşümü önizleme kartı (Cari satış veya Parçalı içinde Cari varsa)
+            const creditStepSum = activeRefundSteps.filter(s => s.type === 'credit').reduce((s, i) => s + i.amount, 0);
+            let cariCardHtml = '';
+            if (creditStepSum > 0) {
+                const cust = (rcp.customerId && ALL_CUSTOMERS.find(c => c.id === rcp.customerId))
+                    || (rcp.customerName && ALL_CUSTOMERS.find(c => c.fullName === rcp.customerName))
+                    || null;
+                const currentDebt = cust ? parseFlexibleMoney(cust.currentDebt) : parseFlexibleMoney(rcp.creditNewDebt || creditStepSum);
+                const afterRefundDebt = Math.max(0, Math.round((currentDebt - creditStepSum) * 100) / 100);
+
+                cariCardHtml = `
+                    <div class="pos-refund-cari-card">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="qs-header-icon" style="width: 40px; height: 40px; font-size: 1.15rem; color: #d8b4fe; background: rgba(168, 85, 247, 0.2); border-color: rgba(192, 132, 252, 0.4);">
+                                <i class="bi bi-person-vcard-fill"></i>
+                            </div>
+                            <div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge bg-purple bg-opacity-25 text-white border border-light border-opacity-25" style="font-size: 0.66rem; background: rgba(147, 51, 234, 0.35);">CARİ BAKİYE İADESİ</span>
+                                    <strong class="text-white" style="font-size: 0.9rem;">${escapeHtml(cust?.fullName || rcp.customerName || 'Kayıtlı Cari Müşteri')}</strong>
+                                </div>
+                                <small class="text-secondary" style="font-size: 0.73rem;">Bu fiş iade edildiğinde müşterinin veresiye borç bakiyesinden <strong>${formatMoney(creditStepSum)} ₺</strong> otomatik düşülecektir.</small>
+                            </div>
+                        </div>
+                        <div class="pos-refund-cari-metrics">
+                            <div class="pos-refund-cari-metric">
+                                <span class="m-lbl">Mevcut Borç</span>
+                                <span class="m-val text-warning">${formatMoney(currentDebt)} ₺</span>
+                            </div>
+                            <i class="bi bi-arrow-right text-secondary"></i>
+                            <div class="pos-refund-cari-metric">
+                                <span class="m-lbl">İade Düşümü</span>
+                                <span class="m-val text-info">-${formatMoney(creditStepSum)} ₺</span>
+                            </div>
+                            <i class="bi bi-arrow-right text-secondary"></i>
+                            <div class="pos-refund-cari-metric">
+                                <span class="m-lbl">İade Sonrası Borç</span>
+                                <span class="m-val text-emerald">${formatMoney(afterRefundDebt)} ₺</span>
+                            </div>
+                        </div>
+                    </div>`;
+            }
+
+            // Parçalı Ödeme (Çoklu Kanal) için 3'lü KPI ve İlerleme Çubuğu
+            let splitKpiHtml = '';
+            if (totalSteps > 1) {
+                const pct = totalAmount > 0 ? Math.min(100, Math.round((refundedSum / totalAmount) * 100)) : 0;
+                splitKpiHtml = `
+                    <div class="pos-split-kpi-grid mb-2">
+                        <div class="pos-split-kpi-box kpi-total">
+                            <span class="kpi-label"><i class="bi bi-receipt me-1 text-info"></i>Toplam İade Tutarı</span>
+                            <div class="kpi-val text-white">${formatMoney(totalAmount)} ₺</div>
+                        </div>
+                        <div class="pos-split-kpi-box kpi-paid">
+                            <span class="kpi-label"><i class="bi bi-check2-circle me-1 text-emerald"></i>İadesi Tamamlanan</span>
+                            <div class="kpi-val text-emerald">${formatMoney(refundedSum)} ₺</div>
+                        </div>
+                        <div class="pos-split-kpi-box kpi-remaining ${remainingSum < 0.01 ? 'is-balanced' : ''}">
+                            <span class="kpi-label"><i class="bi bi-hourglass-split me-1 ${remainingSum < 0.01 ? 'text-emerald' : 'text-warning'}"></i>Kalan İade Bakiyesi</span>
+                            <div class="kpi-val ${remainingSum < 0.01 ? 'text-emerald' : 'text-warning'}">${formatMoney(remainingSum)} ₺</div>
+                        </div>
+                    </div>
+                    <div class="mb-3 px-1">
+                        <div class="d-flex justify-content-between align-items-center small mb-1" style="font-size: 0.72rem;">
+                            <span class="text-secondary fw-semibold">${approvedSteps} / ${totalSteps} Ödeme Kanalı İade Edildi</span>
+                            <span class="text-info fw-bold">%${pct} Tamamlandı</span>
+                        </div>
+                        <div class="progress bg-dark border border-secondary border-opacity-25" style="height: 7px; border-radius: 99px; overflow: hidden;">
+                            <div class="progress-bar bg-gradient" style="width: ${pct}%; background: linear-gradient(90deg, #ef4444, #10b981); transition: width 0.3s ease;"></div>
+                        </div>
+                    </div>`;
+            }
+
+            // Adım Adım İade Kanalları Satırları
+            const stepsHtml = activeRefundSteps.map((step, idx) => {
+                const isApproved = step.status === 'approved';
+                const isProcessing = step.status === 'processing';
+                const isNext = idx === firstPendingIdx && !isProcessing;
+
+                let stepBadge = '';
+                if (isApproved) {
+                    stepBadge = `<span class="split-step-badge" style="background:rgba(16,185,129,0.2);color:#34d399;border-color:rgba(52,211,153,0.5);"><i class="bi bi-check-circle-fill"></i>${totalSteps > 1 ? (idx + 1) + '. ADIM ' : ''}İADE ONAYLI</span>`;
+                } else if (isProcessing) {
+                    stepBadge = `<span class="split-step-badge" style="background:rgba(14,165,233,0.2);color:#38bdf8;border-color:#38bdf8;"><span class="spinner-border spinner-border-sm" style="width:11px;height:11px;"></span>POS / İADE İŞLENİYOR...</span>`;
+                } else if (isNext && totalSteps > 1) {
+                    stepBadge = `<span class="split-step-badge" style="background:rgba(239,68,68,0.2);color:#fca5a5;border-color:rgba(248,113,113,0.5);"><i class="bi bi-arrow-right-circle-fill"></i>${idx + 1}. ADIM (SIRADAKİ)</span>`;
+                } else {
+                    stepBadge = `<span class="split-step-badge">${totalSteps > 1 ? (idx + 1) + '. İADE KANALI' : 'İADE KANALI'}</span>`;
+                }
+
+                let typeIcon = 'bi-credit-card-2-front-fill text-info';
+                if (step.type === 'cash') typeIcon = 'bi-cash-stack text-emerald';
+                else if (step.type === 'meal') typeIcon = 'bi-cup-hot-fill text-warning';
+                else if (step.type === 'credit') typeIcon = 'bi-person-vcard-fill text-purple';
+
+                let statusBadgeHtml = '';
+                if (isApproved) {
+                    const approvedLabel = step.type === 'card'
+                        ? 'POS Kart İadesi Yapıldı'
+                        : step.type === 'meal'
+                            ? 'Yemek POS İade Edildi'
+                            : step.type === 'credit'
+                                ? 'Cari Borçtan Düşüldü'
+                                : 'Nakit İade Verildi';
+
+                    statusBadgeHtml = `
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="split-approved-pill">
+                                <i class="bi bi-shield-fill-check"></i>
+                                <span>${approvedLabel}</span>
+                            </span>
+                            ${totalSteps > 1 && !isRefundSequenceRunning ? `
+                                <button type="button" class="pos-split-delete-btn" onclick="revokeRefundStep(${idx})" title="Bu kanal onayını geri al">
+                                    <i class="bi bi-arrow-counterclockwise"></i>
+                                </button>
+                            ` : ''}
+                        </div>`;
+                } else if (isProcessing) {
+                    const waitLabel = (step.type === 'card' || step.type === 'meal')
+                        ? 'POS İade Bekleniyor...'
+                        : step.type === 'credit'
+                            ? 'Cari Bakiye Güncelleniyor...'
+                            : 'Çekmece Açılıyor...';
+                    statusBadgeHtml = `
+                        <span class="badge bg-warning bg-opacity-20 text-warning border border-warning border-opacity-40">
+                            <span class="spinner-border spinner-border-sm me-1" style="width:0.7rem;height:0.7rem;border-width:2px;"></span>
+                            <span>${waitLabel}</span>
+                        </span>`;
+                }
+
+                return `
+                    <div class="pos-refund-step-row type-${step.type} ${isApproved ? 'is-approved' : ''} ${isProcessing ? 'is-processing' : ''} ${isNext ? 'is-next-step' : ''}">
+                        <div class="d-flex flex-column gap-1">
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                ${stepBadge}
+                                <i class="bi ${typeIcon}"></i>
+                                <strong class="text-white" style="font-size: 0.88rem;">${escapeHtml(step.title)}</strong>
+                                ${step.originalRef ? `<span class="badge bg-dark border border-secondary border-opacity-50 text-secondary" style="font-size: 0.67rem;">Satış Ref: ${escapeHtml(step.originalRef)}</span>` : ''}
+                                ${step.refundRef ? `<span class="badge bg-dark border border-success border-opacity-50 text-emerald" style="font-size: 0.68rem;">İade Ref: ${escapeHtml(step.refundRef)}</span>` : ''}
+                            </div>
+                            <small class="text-secondary" style="font-size: 0.73rem;">${escapeHtml(step.note || '')}</small>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-3 ms-auto">
+                            ${statusBadgeHtml}
+                            <div class="text-end">
+                                <span class="d-block text-secondary" style="font-size: 0.65rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.03em;">İade Tutarı</span>
+                                <strong class="fs-5 ${isApproved ? 'text-emerald' : 'text-warning'} font-monospace">${formatMoney(step.amount)} ₺</strong>
+                            </div>
+                        </div>
+                    </div>`;
+            }).join('');
+
+            // Alt Ana Aksiyon Butonu Metni
+            let masterBtnLabel = '';
+            if (allApproved) {
+                masterBtnLabel = `<i class="bi bi-check2-all fs-5"></i><span>Tüm Bakiye İadeleri Onaylandı – Fişi İptal Et & Stokları Yükle</span>`;
+            } else if (totalSteps > 1) {
+                masterBtnLabel = `<i class="bi bi-lightning-charge-fill"></i><span>${approvedSteps > 0 ? 'Kalan İade Adımlarını' : 'Tüm İade Adımlarını (' + totalSteps + ' Kanal)'} Sırayla Tamamla ve Fişi İptal Et</span>`;
+            } else {
+                const singleType = activeRefundSteps[0]?.type || 'cash';
+                if (singleType === 'card') {
+                    masterBtnLabel = `<i class="bi bi-broadcast"></i><span>POS Cihazına Kart İadesi Gönder (${formatMoney(totalAmount)} ₺) & Fişi İptal Et</span>`;
+                } else if (singleType === 'meal') {
+                    masterBtnLabel = `<i class="bi bi-cup-hot-fill"></i><span>Yemek Kartı POS'a İade Gönder (${formatMoney(totalAmount)} ₺) & Fişi İptal Et</span>`;
+                } else if (singleType === 'credit') {
+                    masterBtnLabel = `<i class="bi bi-person-dash-fill"></i><span>Cari Borç Bakiyesinden Düş (${formatMoney(totalAmount)} ₺) & Fişi İptal Et</span>`;
+                } else {
+                    masterBtnLabel = `<i class="bi bi-cash-coin"></i><span>Para Çekmecesini Aç, Nakit İade Ver (${formatMoney(totalAmount)} ₺) & Fişi İptal Et</span>`;
+                }
+            }
+
+            panel.innerHTML = `
+                <div class="pos-refund-exec-header">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="badge bg-danger px-2 py-1 font-monospace fs-6">${escapeHtml(rcp.receiptNo)}</span>
+                        ${getRefundPaymentBadgeHtml(rcp)}
+                        <span class="text-secondary small"><i class="bi bi-calendar3 me-1"></i>${escapeHtml(rcp.saleDate || '')}</span>
+                        <span class="text-secondary small"><i class="bi bi-person-badge me-1"></i>${escapeHtml(rcp.cashier || 'Kasiyer')}</span>
+                    </div>
+                    <div class="text-end ms-auto">
+                        <span class="d-block text-secondary" style="font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;">Toplam İade Edilecek</span>
+                        <strong class="text-warning fs-5 font-monospace">${formatMoney(totalAmount)} ₺</strong>
+                    </div>
+                </div>
+
+                <!-- İade Edilen Ürünler ve Stok Bilgisi -->
+                <div class="pos-refund-items-strip">
+                    <span class="badge bg-emerald bg-opacity-20 text-emerald border border-success border-opacity-40" style="font-size: 0.7rem;">
+                        <i class="bi bi-arrow-up-circle-fill me-1"></i>Stoklara Geri Yüklenecek Ürünler:
+                    </span>
+                    ${itemsPillsHtml || '<span class="text-secondary small">Ürün detayı</span>'}
+                </div>
+
+                <!-- Cari Bakiye Etki Kartı (Varsa) -->
+                ${cariCardHtml}
+
+                <!-- Parçalı Ödeme Çoklu Kanal KPI ve Progress (Varsa) -->
+                ${splitKpiHtml}
+
+                <!-- ECR / POS İade Terminal Durum Barı -->
+                <div id="refundEcrTerminalBar" class="pos-ecr-terminal-bar ${allApproved ? 'ecr-success' : ''} mb-3">
+                    <div class="pos-ecr-icon-box" style="${allApproved ? 'color:#34d399;border-color:rgba(52,211,153,0.45);background:rgba(16,185,129,0.16);' : ''}">
+                        <i id="refundTerminalIcon" class="bi ${allApproved ? 'bi-patch-check-fill' : 'bi-arrow-left-right'}"></i>
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <strong id="refundTerminalTitle" class="text-white" style="font-size: 0.84rem;">
+                                ${allApproved ? '✓ TÜM BAKİYE / POS İADE ADIMLARI ONAYLANDI' : 'POS & KASA BAKİYE İADE TERMİNALİ HAZIR'}
+                            </strong>
+                            <span id="refundTerminalBadge" class="pos-terminal-badge ${allApproved ? 'badge-approved' : 'badge-pending'}">
+                                <i class="bi ${allApproved ? 'bi-check-circle-fill' : 'bi-hourglass-split'} me-1"></i>${allApproved ? 'İADE ONAYLANDI' : 'İŞLEM BEKLİYOR'}
+                            </span>
+                        </div>
+                        <div id="refundTerminalSub" class="text-secondary" style="font-size: 0.75rem;">
+                            ${allApproved
+                                ? 'Bakiye geri ödemeleri tamamlandı. Fişi iptal edip ürün stoklarını geri yükleyebilirsiniz.'
+                                : totalSteps > 1
+                                    ? 'Parçalı ödemedeki her bir kanalı (Kart POS, Nakit, Yemek, Cari) sırayla iade edin.'
+                                    : 'Ödeme kanalına ait bakiye iadesini başlatmak için aşağıdaki butona tıklayın.'}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- İade Kanalları Listesi -->
+                <div id="refundStepsList" class="d-flex flex-column gap-2 mb-3">
+                    ${stepsHtml}
+                </div>
+
+                <!-- Alt Onay ve Tamamlama -->
+                <div class="d-flex align-items-center justify-content-between gap-2 pt-2 border-top border-secondary border-opacity-25">
+                    <button type="button" class="btn-form-cancel px-3 py-2" onclick="closeRefundWorkspace()">
+                        <i class="bi bi-arrow-left"></i>
+                        <span>Listeye Dön</span>
+                    </button>
+                    <button type="button" id="btnExecuteMasterRefund"
+                            class="pos-refund-master-btn flex-grow-1 ${allApproved ? 'is-ready-emerald' : ''}"
+                            onclick="executeMasterRefundFlow()">
+                        ${masterBtnLabel}
+                    </button>
+                </div>
+            `;
+        }
+
+        async function processRefundStep(index, autoFinalizeIfSingle = true) {
+            const step = activeRefundSteps[index];
+            if (!step || step.status === 'approved' || step.status === 'processing') return false;
+
+            step.status = 'processing';
+            renderRefundExecutionPanel();
+
+            const bar = document.getElementById('refundEcrTerminalBar');
+            const title = document.getElementById('refundTerminalTitle');
+            const sub = document.getElementById('refundTerminalSub');
+            const badge = document.getElementById('refundTerminalBadge');
+
+            if (bar) bar.className = 'pos-ecr-terminal-bar ecr-busy mb-3';
+            if (badge) {
+                badge.className = 'pos-terminal-badge badge-busy';
+                badge.innerHTML = '<span class="spinner-border spinner-border-sm me-1" style="width:0.72rem;height:0.72rem;border-width:2px;" role="status"></span>POS / İADE İŞLENİYOR...';
+            }
+
+            if (step.type === 'card') {
+                if (title) title.textContent = `${step.title.toUpperCase()} (${formatMoney(step.amount)} ₺) POS CİHAZINA İADE GÖNDERİLDİ`;
+                if (sub) sub.innerHTML = `<span class="text-info">Banka POS cihazında ters işlem / kart iade provizyon onayı bekleniyor...</span>`;
+                await new Promise(r => setTimeout(r, 950));
+                step.refundRef = 'IADE-' + Math.floor(100000 + Math.random() * 900000);
+            } else if (step.type === 'meal') {
+                if (title) title.textContent = `${step.title.toUpperCase()} (${formatMoney(step.amount)} ₺) YEMEK POS'A İADE GÖNDERİLDİ`;
+                if (sub) sub.innerHTML = `<span class="text-warning">Yemek kartı POS terminalinden bakiye iade onayı bekleniyor...</span>`;
+                await new Promise(r => setTimeout(r, 950));
+                step.refundRef = 'YMK-IADE-' + Math.floor(100000 + Math.random() * 900000);
+            } else if (step.type === 'credit') {
+                if (title) title.textContent = `CARİ HESAP BORÇ DÜŞÜMÜ (${formatMoney(step.amount)} ₺) HAZIRLANIYOR`;
+                if (sub) sub.innerHTML = `<span class="text-info">Tutar müşterinin veresiye borç bakiyesinden düşülmek üzere onaylandı.</span>`;
+                await new Promise(r => setTimeout(r, 450));
+                step.refundRef = 'CARI-IADE-OK';
+            } else {
+                if (title) title.textContent = `KASA NAKİT İADE (${formatMoney(step.amount)} ₺) ÇEKMECE AÇILIYOR`;
+                if (sub) sub.innerHTML = `<span class="text-emerald">Para çekmecesi sinyali gönderildi, müşteriye nakit iade yapıldı.</span>`;
+                await new Promise(r => setTimeout(r, 400));
+                kickCashDrawer(false);
+                step.refundRef = 'NAKIT-IADE-OK';
+            }
+
+            step.status = 'approved';
+            playPosSound('beep');
+            renderRefundExecutionPanel();
+
+            // Tek kanallı bir fişse (Örn: Sadece Kredi Kartı, Sadece Yemek Kartı, Sadece Nakit veya Sadece Cari)
+            // POS/Bakiye onayı alındıktan hemen sonra fiş iptalini ve stok geri yüklemesini otomatik tamamla!
+            if (autoFinalizeIfSingle && activeRefundSteps.length === 1 && !isRefundSequenceRunning) {
+                const masterBtn = document.getElementById('btnExecuteMasterRefund');
+                if (masterBtn) {
+                    masterBtn.disabled = true;
+                    masterBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>✓ İade Onayı Alındı (${step.refundRef}) – Fiş İptal Ediliyor...`;
+                }
+                await new Promise(r => setTimeout(r, 550));
+                await finalizeDatabaseRefund();
+            }
+
+            return true;
+        }
+
+        function revokeRefundStep(index) {
+            if (!activeRefundSteps[index] || isRefundSequenceRunning) return;
+            activeRefundSteps[index].status = 'pending';
+            activeRefundSteps[index].refundRef = null;
+            renderRefundExecutionPanel();
+        }
+
+        async function executeMasterRefundFlow() {
+            if (!activeRefundReceipt || isRefundSequenceRunning) return;
+
+            const pendingIndices = activeRefundSteps
+                .map((s, idx) => s.status !== 'approved' ? idx : -1)
+                .filter(idx => idx !== -1);
+
+            if (pendingIndices.length > 0) {
+                isRefundSequenceRunning = true;
+                const masterBtn = document.getElementById('btnExecuteMasterRefund');
+                if (masterBtn) masterBtn.disabled = true;
+
+                for (const idx of pendingIndices) {
+                    const step = activeRefundSteps[idx];
+                    const btn = document.getElementById('btnExecuteMasterRefund');
+                    if (btn) {
+                        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>Adım ${idx + 1}/${activeRefundSteps.length}: ${escapeHtml(step.title)} İade Ediliyor...`;
+                    }
+                    const ok = await processRefundStep(idx, false);
+                    if (!ok) {
+                        isRefundSequenceRunning = false;
+                        renderRefundExecutionPanel();
+                        return;
+                    }
+                    await new Promise(r => setTimeout(r, 350));
+                }
+                isRefundSequenceRunning = false;
+            }
+
+            await finalizeDatabaseRefund();
+        }
+
+        async function finalizeDatabaseRefund() {
+            if (!activeRefundReceipt) return;
+
+            const rcp = activeRefundReceipt;
+            const reason = (document.getElementById('refundReasonInput')?.value || 'Müşteri İadesi').trim();
+            const refundDetailsSummary = activeRefundSteps
+                .map(s => `${s.title}: ${formatMoney(s.amount)} ₺ (${s.refundRef || 'OK'})`)
+                .join(', ');
+
             const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+            const masterBtn = document.getElementById('btnExecuteMasterRefund');
+            if (masterBtn) {
+                masterBtn.disabled = true;
+                masterBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>Stoklar ve Bakiyeler Güncelleniyor...`;
+            }
 
             try {
                 const res = await fetch('/Pos/RefundReceipt', {
@@ -3207,19 +4690,25 @@
                         'Content-Type': 'application/json',
                         'RequestVerificationToken': token
                     },
-                    body: JSON.stringify({ saleId: saleId, receiptNo: receiptNo, reason: reason })
+                    body: JSON.stringify({
+                        saleId: rcp.saleId,
+                        receiptNo: rcp.receiptNo,
+                        reason: reason,
+                        refundDetails: refundDetailsSummary
+                    })
                 });
                 const data = await res.json();
                 if (!data.success) {
                     playPosSound('error');
                     showPosToast(data.message || 'İade işlemi başarısız!', 'danger');
+                    if (masterBtn) masterBtn.disabled = false;
                     return;
                 }
 
                 playPosSound('success');
                 showPosToast(data.message, 'success');
 
-                // Stokları bellekte güncelle
+                // 1. Stokları bellekte güncelle
                 if (Array.isArray(data.updatedStocks)) {
                     data.updatedStocks.forEach(u => {
                         const prod = ALL_PRODUCTS.find(p => p.id === u.productId);
@@ -3230,7 +4719,7 @@
                     });
                 }
 
-                // Eğer iade edilen fiş cari satış ise müşterinin borç bakiyesini bellekte güncelle
+                // 2. Cari müşteri borç bakiyesini bellekte güncelle (Cari veya Parçalı Cari iadesi)
                 if (data.updatedCustomer) {
                     const custIdx = ALL_CUSTOMERS.findIndex(c => c.id === data.updatedCustomer.id);
                     if (custIdx >= 0) {
@@ -3239,16 +4728,20 @@
                     renderBasket();
                 }
 
-                // Tablodaki satırı güncelle
-                if (data.saleId) {
-                    const stEl = document.getElementById(`refund-status-${data.saleId}`);
-                    if (stEl) stEl.innerHTML = '<span class="badge bg-danger">İade Edildi</span>';
-                    document.getElementById(`refund-btn-${data.saleId}`)?.remove();
-                    document.getElementById(`refund-row-${data.saleId}`)?.classList.add('opacity-50');
+                // 3. RECENT_SALES listesindeki fişi İade Edildi olarak işaretle
+                const saleInList = RECENT_SALES.find(r => r.saleId === rcp.saleId || r.receiptNo === rcp.receiptNo);
+                if (saleInList) {
+                    saleInList.isCancelled = true;
+                    saleInList.cancelledAt = data.cancelledAt || new Date().toLocaleString('tr-TR');
+                    saleInList.cancelReason = data.cancelReason || reason;
                 }
+
+                closeRefundWorkspace();
                 filterCatalogModal();
             } catch (e) {
+                playPosSound('error');
                 showPosToast('İade sırasında sunucu hatası oluştu.', 'danger');
+                if (masterBtn) masterBtn.disabled = false;
             }
         }
 
@@ -3275,12 +4768,10 @@
                     changeAmount: 0,
                     splitDetails: tab.paymentMethod === 3 && currentSplitItems.length > 0 ? currentSplitItems : null,
                     isCreditSale: !!cariCust,
-                    customerName: cariCust ? cariCust.fullName : tab.deliveryInfo?.customerName,
-                    customerPhone: cariCust ? cariCust.phone : tab.deliveryInfo?.customerPhone,
+                    customerName: cariCust ? cariCust.fullName : null,
+                    customerPhone: cariCust ? cariCust.phone : null,
                     creditPreviousDebt: cariCust ? cariCust.currentDebt : 0,
                     creditNewDebt: cariCust ? (cariCust.currentDebt + net) : 0,
-                    isDelivery: tab.isDelivery,
-                    deliveryAddress: tab.deliveryInfo?.deliveryAddress,
                     items: tab.items
                 });
                 return;
@@ -3367,17 +4858,6 @@
                     splitRcpRow.classList.add('d-none');
                     splitRcpRow.innerHTML = '';
                 }
-            }
-
-            const delivBanner = document.getElementById('rcpDeliveryBanner');
-            const delivDetails = document.getElementById('rcpDeliveryDetails');
-            if (rcp.isDelivery) {
-                delivBanner.classList.remove('d-none');
-                delivDetails.classList.remove('d-none');
-                delivDetails.innerHTML = `<strong>Müşteri:</strong> ${escapeHtml(rcp.customerName || '-')}<br><strong>Tel:</strong> ${escapeHtml(rcp.customerPhone || '-')}<br><strong>Adres:</strong> ${escapeHtml(rcp.deliveryAddress || '-')}`;
-            } else {
-                delivBanner.classList.add('d-none');
-                delivDetails.classList.add('d-none');
             }
 
             const tbody = document.getElementById('rcpItemsBody');
@@ -3483,13 +4963,17 @@
             if (!tbody) return;
 
             const query = (document.getElementById('quickCatalogSearchInput')?.value || '').toLowerCase().trim();
+            const isNumericQuery = query.length > 0 && /^\d+$/.test(query);
             const catId = quickCategoryTomSelect
                 ? quickCategoryTomSelect.getValue()
                 : (document.getElementById('quickCatalogCategorySelect')?.value || '');
 
             const filtered = ALL_PRODUCTS.filter(p => {
                 if (!p.isActive) return false;
-                const matchesQuery = !query || p.name.toLowerCase().includes(query) || (p.barcode && p.barcode.includes(query));
+                const matchesQuery = !query
+                    || (isNumericQuery
+                        ? (p.barcode && p.barcode.startsWith(query))
+                        : p.name.toLowerCase().includes(query));
                 const matchesCat = !catId || String(p.categoryId) === String(catId);
                 return matchesQuery && matchesCat;
             });

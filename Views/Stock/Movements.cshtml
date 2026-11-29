@@ -139,12 +139,12 @@
                                         break;
                                 }
                             </td>
-                            <td class="text-center text-secondary">@item.PreviousStock</td>
+                            <td class="text-center text-secondary">@item.PreviousStock.ToString("0.###")</td>
                             <td class="text-center fw-bold @(isIncrease ? "text-success" : "text-danger")">
-                                @(isIncrease ? "+" : "-")@item.Quantity
+                                @(isIncrease ? "+" : "-")@item.Quantity.ToString("0.###")
                             </td>
                             <td class="text-center">
-                                <span class="badge bg-secondary bg-opacity-25 text-white px-2 py-1">@item.NewStock</span>
+                                <span class="badge bg-secondary bg-opacity-25 text-white px-2 py-1">@item.NewStock.ToString("0.###")</span>
                             </td>
                             <td class="text-end text-secondary">@item.UnitCost.ToString("N2") ₺</td>
                             <td class="text-secondary">@(item.AppUser?.UserName ?? "Sistem")</td>

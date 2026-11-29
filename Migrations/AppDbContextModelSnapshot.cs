@@ -268,6 +268,57 @@ namespace SepetMarket.Migrations
                     b.ToTable("Categories");
                 });
 
+            modelBuilder.Entity("SepetMarket.Models.Entities.Customer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("CreditLimit")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("CurrentDebt")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("StoreId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("TotalPaid")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Customers");
+                });
+
             modelBuilder.Entity("SepetMarket.Models.Entities.Expense", b =>
                 {
                     b.Property<int>("Id")
@@ -335,13 +386,16 @@ namespace SepetMarket.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("CriticalStockLevel")
-                        .HasColumnType("int");
+                    b.Property<decimal>("CriticalStockLevel")
+                        .HasColumnType("decimal(18,3)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsQuickSale")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsWeighable")
                         .HasColumnType("bit");
 
                     b.Property<string>("Name")
@@ -352,11 +406,14 @@ namespace SepetMarket.Migrations
                     b.Property<decimal>("PurchasePrice")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int>("QuickSaleOrder")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("SalePrice")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<int>("StockQuantity")
-                        .HasColumnType("int");
+                    b.Property<decimal>("StockQuantity")
+                        .HasColumnType("decimal(18,3)");
 
                     b.Property<int>("StoreId")
                         .HasColumnType("int");
@@ -409,6 +466,9 @@ namespace SepetMarket.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("DiscountAmount")
                         .HasColumnType("decimal(18,2)");
 
@@ -429,6 +489,13 @@ namespace SepetMarket.Migrations
                     b.Property<DateTime>("SaleDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("SaleNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("SplitDetails")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("StoreId")
                         .HasColumnType("int");
 
@@ -444,6 +511,8 @@ namespace SepetMarket.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AppUserId");
+
+                    b.HasIndex("CustomerId");
 
                     b.HasIndex("StoreId", "ReceiptNo")
                         .IsUnique();
@@ -481,8 +550,8 @@ namespace SepetMarket.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
-                    b.Property<int>("Quantity")
-                        .HasColumnType("int");
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("decimal(18,3)");
 
                     b.Property<int>("SaleId")
                         .HasColumnType("int");
@@ -531,21 +600,21 @@ namespace SepetMarket.Migrations
                     b.Property<int>("MovementType")
                         .HasColumnType("int");
 
-                    b.Property<int>("NewStock")
-                        .HasColumnType("int");
+                    b.Property<decimal>("NewStock")
+                        .HasColumnType("decimal(18,3)");
 
                     b.Property<string>("Note")
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
-                    b.Property<int>("PreviousStock")
-                        .HasColumnType("int");
+                    b.Property<decimal>("PreviousStock")
+                        .HasColumnType("decimal(18,3)");
 
                     b.Property<int>("ProductId")
                         .HasColumnType("int");
 
-                    b.Property<int>("Quantity")
-                        .HasColumnType("int");
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("decimal(18,3)");
 
                     b.Property<int>("StoreId")
                         .HasColumnType("int");
@@ -642,7 +711,14 @@ namespace SepetMarket.Migrations
                         .WithMany()
                         .HasForeignKey("AppUserId");
 
+                    b.HasOne("SepetMarket.Models.Entities.Customer", "Customer")
+                        .WithMany("Sales")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("AppUser");
+
+                    b.Navigation("Customer");
                 });
 
             modelBuilder.Entity("SepetMarket.Models.Entities.SaleItem", b =>
@@ -684,6 +760,11 @@ namespace SepetMarket.Migrations
             modelBuilder.Entity("SepetMarket.Models.Entities.Category", b =>
                 {
                     b.Navigation("Products");
+                });
+
+            modelBuilder.Entity("SepetMarket.Models.Entities.Customer", b =>
+                {
+                    b.Navigation("Sales");
                 });
 
             modelBuilder.Entity("SepetMarket.Models.Entities.Product", b =>

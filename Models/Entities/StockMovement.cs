@@ -14,13 +14,16 @@ public class StockMovement : BaseEntity
     public StockMovementType MovementType { get; set; }
 
     /// <summary>
-    /// İşlem gören miktar (+ veya - yönü MovementType ile belirlenir, burada pozitif ya da net değişim tutulur)
+    /// İşlem gören miktar (Tartılı ürünlerde gramaj hassasiyeti için decimal)
     /// </summary>
-    public int Quantity { get; set; }
+    [Column(TypeName = "decimal(18,3)")]
+    public decimal Quantity { get; set; }
 
-    public int PreviousStock { get; set; }
+    [Column(TypeName = "decimal(18,3)")]
+    public decimal PreviousStock { get; set; }
 
-    public int NewStock { get; set; }
+    [Column(TypeName = "decimal(18,3)")]
+    public decimal NewStock { get; set; }
 
     /// <summary>
     /// İşlem anındaki birim alış maliyeti

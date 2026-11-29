@@ -27,6 +27,7 @@ public class ProductsController : Controller
         int? categoryId, 
         bool? status, 
         bool onlyCritical = false, 
+        bool onlyWeighable = false,
         int page = 1)
     {
         categoryIds ??= new List<int>();
@@ -43,7 +44,16 @@ public class ProductsController : Controller
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
-            query = query.Where(p => p.Barcode.Contains(term) || p.Name.Contains(term));
+            if (term.All(char.IsDigit))
+            {
+                // Sadece rakam girildiyse: { StoreId, Barcode } B-Tree indeksi üzerinden Index Seek (StartsWith)
+                query = query.Where(p => p.Barcode.StartsWith(term));
+            }
+            else
+            {
+                // Harf içeriyorsa: OR olmadan yalnızca ürün adına göre arama
+                query = query.Where(p => p.Name.Contains(term));
+            }
         }
 
         if (categoryIds.Any())
@@ -59,6 +69,11 @@ public class ProductsController : Controller
         if (onlyCritical)
         {
             query = query.Where(p => p.StockQuantity <= p.CriticalStockLevel);
+        }
+
+        if (onlyWeighable)
+        {
+            query = query.Where(p => p.IsWeighable);
         }
 
         // Depo Maliyet & Satış Özeti (SQL seviyesinde hesaplanır, tüm tabloyu belleğe çekmez)
@@ -82,6 +97,7 @@ public class ProductsController : Controller
         ViewBag.SelectedCategoryIds = categoryIds ?? new List<int>();
         ViewBag.Status = status;
         ViewBag.OnlyCritical = onlyCritical;
+        ViewBag.OnlyWeighable = onlyWeighable;
 
         return View(pagedProducts);
     }
@@ -140,9 +156,9 @@ public class ProductsController : Controller
             ModelState.AddModelError(nameof(model.SalePrice), "Perakende satış fiyatı 0'dan büyük olmalıdır.");
         }
 
-        if (model.CriticalStockLevel < 1)
+        if (model.CriticalStockLevel <= 0)
         {
-            ModelState.AddModelError(nameof(model.CriticalStockLevel), "Kritik stok uyarı sınırı en az 1 olmalıdır.");
+            ModelState.AddModelError(nameof(model.CriticalStockLevel), "Kritik stok uyarı sınırı 0'dan büyük olmalıdır.");
         }
 
         // Kural: Stoğu 0 olan ürün otomatik pasife alınır
@@ -159,6 +175,8 @@ public class ProductsController : Controller
 
         model.PurchasePrice = Math.Round(Math.Max(0m, model.PurchasePrice), 2);
         model.SalePrice = Math.Round(Math.Max(0m, model.SalePrice), 2);
+        model.StockQuantity = Math.Round(Math.Max(0m, model.StockQuantity), 3);
+        model.CriticalStockLevel = Math.Round(Math.Max(0.001m, model.CriticalStockLevel), 3);
 
         _context.Products.Add(model);
         await _context.SaveChangesAsync();
@@ -205,7 +223,7 @@ public class ProductsController : Controller
             .AsNoTracking()
             .Where(si => si.ProductId == id && si.Sale != null && !si.Sale.IsCancelled);
 
-        var totalSoldQuantity = await baseSalesQuery.SumAsync(si => (int?)si.Quantity) ?? 0;
+        var totalSoldQuantity = await baseSalesQuery.SumAsync(si => (decimal?)si.Quantity) ?? 0m;
         var totalSoldRevenue = await baseSalesQuery.SumAsync(si => (decimal?)si.LineTotal) ?? 0m;
         var totalReceipts = await baseSalesQuery.Select(si => si.SaleId).Distinct().CountAsync();
 
@@ -260,7 +278,7 @@ public class ProductsController : Controller
             }
         }
 
-        var totalQty = await query.SumAsync(si => (int?)si.Quantity) ?? 0;
+        var totalQty = await query.SumAsync(si => (decimal?)si.Quantity) ?? 0m;
         var totalRev = await query.SumAsync(si => (decimal?)si.LineTotal) ?? 0m;
         var receiptCount = await query.Select(si => si.SaleId).Distinct().CountAsync();
 
@@ -268,6 +286,7 @@ public class ProductsController : Controller
         {
             success = true,
             quantity = totalQty,
+            quantityFormatted = totalQty.ToString("0.###"),
             revenue = totalRev,
             revenueFormatted = totalRev.ToString("N2", new System.Globalization.CultureInfo("tr-TR")),
             receiptCount = receiptCount,
@@ -341,12 +360,12 @@ public class ProductsController : Controller
 
         if (model.StockQuantity < 0)
         {
-            ModelState.AddModelError(nameof(model.StockQuantity), "Stok miktarı 0 veya daha büyük bir tamsayı olmalıdır.");
+            ModelState.AddModelError(nameof(model.StockQuantity), "Stok miktarı 0 veya daha büyük olmalıdır.");
         }
 
-        if (model.CriticalStockLevel < 1)
+        if (model.CriticalStockLevel <= 0)
         {
-            ModelState.AddModelError(nameof(model.CriticalStockLevel), "Kritik stok uyarı sınırı en az 1 olmalıdır.");
+            ModelState.AddModelError(nameof(model.CriticalStockLevel), "Kritik stok uyarı sınırı 0'dan büyük olmalıdır.");
         }
 
         // Kural: Stoğu 0 olan ürün otomatik pasife alınır
@@ -375,9 +394,10 @@ public class ProductsController : Controller
         existing.PurchasePrice = Math.Round(Math.Max(0m, model.PurchasePrice), 2);
         existing.SalePrice = Math.Round(Math.Max(0m, model.SalePrice), 2);
         existing.TaxRate = model.TaxRate;
-        existing.StockQuantity = model.StockQuantity;
-        existing.CriticalStockLevel = model.CriticalStockLevel;
+        existing.StockQuantity = Math.Round(Math.Max(0m, model.StockQuantity), 3);
+        existing.CriticalStockLevel = Math.Round(Math.Max(0.001m, model.CriticalStockLevel), 3);
         existing.Unit = model.Unit;
+        existing.IsWeighable = model.IsWeighable;
 
         // Kural: Stoğu 0 olan ürün otomatik pasife alınır
         if (existing.StockQuantity <= 0)
@@ -391,18 +411,18 @@ public class ProductsController : Controller
         existing.UpdatedAt = DateTime.Now;
 
         // Eğer düzenleme ekranından stok miktarı değiştirildiyse hareket kaydı oluştur
-        if (oldStock != model.StockQuantity)
+        if (oldStock != existing.StockQuantity)
         {
-            var diff = Math.Abs(model.StockQuantity - oldStock);
+            var diff = Math.Round(Math.Abs(existing.StockQuantity - oldStock), 3);
             _context.StockMovements.Add(new StockMovement
             {
                 ProductId = existing.Id,
                 MovementType = StockMovementType.Adjustment,
                 Quantity = diff,
                 PreviousStock = oldStock,
-                NewStock = model.StockQuantity,
+                NewStock = existing.StockQuantity,
                 UnitCost = existing.PurchasePrice,
-                Note = $"Ürün düzenleme ekranından stok düzeltildi ({oldStock} -> {model.StockQuantity})",
+                Note = $"Ürün düzenleme ekranından stok düzeltildi ({oldStock:0.###} -> {existing.StockQuantity:0.###})",
                 AppUserId = User.FindFirstValue(ClaimTypes.NameIdentifier)
             });
         }

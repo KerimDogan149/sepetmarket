@@ -43,22 +43,30 @@ public class Product : BaseEntity
     public int TaxRate { get; set; } = 20;
 
     /// <summary>
-    /// Mevcut Stok Miktarı
+    /// Mevcut Stok Miktarı (Tartılı ürünlerde gramaj hassasiyeti için decimal)
     /// </summary>
     [Required(ErrorMessage = "Açılış stok miktarı zorunludur.")]
-    [Range(0, 9999999, ErrorMessage = "Stok miktarı 0 veya daha büyük bir tamsayı olmalıdır.")]
-    public int StockQuantity { get; set; }
+    [Range(0, 9999999.999, ErrorMessage = "Stok miktarı 0 veya daha büyük olmalıdır.")]
+    [Column(TypeName = "decimal(18,3)")]
+    public decimal StockQuantity { get; set; }
 
     /// <summary>
     /// Kritik Stok Uyarı Eşiği (Stok bu değerin altına düşerse uyarı verir)
     /// </summary>
     [Required(ErrorMessage = "Kritik stok uyarı sınırı zorunludur.")]
-    [Range(1, 999999, ErrorMessage = "Kritik stok eşiği en az 1 olmalıdır.")]
-    public int CriticalStockLevel { get; set; } = 5;
+    [Range(0.001, 999999.999, ErrorMessage = "Kritik stok eşiği 0'dan büyük olmalıdır.")]
+    [Column(TypeName = "decimal(18,3)")]
+    public decimal CriticalStockLevel { get; set; } = 5m;
 
     [Required(ErrorMessage = "Ürün birimi seçimi zorunludur.")]
     [MaxLength(20, ErrorMessage = "Birim en fazla 20 karakter olabilir.")]
     public string Unit { get; set; } = "Adet";
+
+    /// <summary>
+    /// Ürün dijital terazi ile tartılarak (kg/gramaj) satılabilir mi?
+    /// </summary>
+    [Display(Name = "Tartılabilir Ürün (Terazi)")]
+    public bool IsWeighable { get; set; } = false;
 
     /// <summary>
     /// Kasa / POS ekranında üstteki hızlı butonlarda (Hızlı Okut) gösterilsin mi? (Favori / Hızlı Satış)

@@ -1,0 +1,716 @@
+@model SepetMarket.Models.ViewModels.FinanceReportViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Mali Raporlar & Z-Raporu";
+
+    var trendLabelsJson = JsonSerializer.Serialize(Model.DailyTrend.Select(x => x.Label));
+    var trendRevJson = JsonSerializer.Serialize(Model.DailyTrend.Select(x => x.Revenue));
+    var trendExpJson = JsonSerializer.Serialize(Model.DailyTrend.Select(x => x.Expenses));
+    var payDataJson = JsonSerializer.Serialize(new[]
+    {
+        Model.CashTotal,
+        Model.CardTotal,
+        Model.MealCardTotal,
+        Model.CreditAccountTotal,
+        Model.SplitTotal
+    });
+}
+
+<!-- Üst Başlık & Dönem Filtre Çubuğu (Luxury Glass Hero) -->
+<div class="card finance-hero-card mb-4">
+    <div class="card-body p-3 px-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="finance-hero-icon">
+                    <i class="bi bi-graph-up-arrow"></i>
+                </div>
+                <div>
+                    <h5 class="fw-bold text-white mb-1">Mali Raporlar &amp; Detaylı Z-Raporu</h5>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="finance-period-pill">
+                            <i class="bi bi-calendar2-range-fill"></i>
+                            <span>@Model.PeriodLabel</span>
+                        </span>
+                        <span class="text-secondary" style="font-size: 0.76rem;">Gerçek zamanlı kasa, maliyet ve gider mutabakatı</span>
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a asp-action="Expenses" class="btn-finance-secondary">
+                    <i class="bi bi-wallet2"></i>
+                    <span>Gider İşlemleri</span>
+                </a>
+                <button type="button" class="btn-finance-zreport" onclick="openZReportModal()">
+                    <i class="bi bi-printer-fill"></i>
+                    <span>Z-Raporu Görüntüle / Yazdır</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="finance-filter-toolbar pt-3 border-top border-secondary border-opacity-25">
+            <!-- Hızlı Dönem Segmented Pill Çubuğu -->
+            <div class="finance-period-group" role="group">
+                <a asp-action="Index" asp-route-period="today"
+                   class="finance-period-btn @(Model.Period == "today" ? "active" : "")">
+                    <i class="bi bi-sun-fill"></i><span>Bugün</span>
+                </a>
+                <a asp-action="Index" asp-route-period="week"
+                   class="finance-period-btn @(Model.Period == "week" ? "active" : "")">
+                    <i class="bi bi-calendar-week"></i><span>Bu Hafta</span>
+                </a>
+                <a asp-action="Index" asp-route-period="month"
+                   class="finance-period-btn @(Model.Period == "month" ? "active" : "")">
+                    <i class="bi bi-calendar-month"></i><span>Bu Ay</span>
+                </a>
+                <a asp-action="Index" asp-route-period="year"
+                   class="finance-period-btn @(Model.Period == "year" ? "active" : "")">
+                    <i class="bi bi-calendar3"></i><span>Bu Yıl</span>
+                </a>
+                <a asp-action="Index" asp-route-period="all"
+                   class="finance-period-btn @(Model.Period == "all" ? "active" : "")">
+                    <i class="bi bi-infinity"></i><span>Tümü</span>
+                </a>
+            </div>
+
+            <!-- Özel Tarih Aralığı Kapsülleri -->
+            <form method="get" asp-action="Index" class="d-flex flex-wrap align-items-center gap-2">
+                <input type="hidden" name="period" value="custom" />
+                <div class="finance-date-capsule" title="Başlangıç Tarihi">
+                    <span class="fdc-label"><i class="bi bi-calendar-event text-info me-1"></i>Başlangıç</span>
+                    <input type="date" name="startDate" value="@Model.StartDate?.ToString("yyyy-MM-dd")" class="fdc-input" />
+                </div>
+                <div class="finance-date-capsule" title="Bitiş Tarihi">
+                    <span class="fdc-label"><i class="bi bi-calendar-check text-info me-1"></i>Bitiş</span>
+                    <input type="date" name="endDate" value="@Model.EndDate?.ToString("yyyy-MM-dd")" class="fdc-input" />
+                </div>
+                <button type="submit" class="btn-finance-apply">
+                    <i class="bi bi-funnel-fill"></i>
+                    <span>Uygula</span>
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 1. Satır: 4 Ana Finansal KPI Kartı -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-cyan h-100" style="animation-delay: 0.04s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Toplam Net Ciro</div>
+                    <h4 class="fw-bold mb-1 text-white font-monospace">@Model.TotalRevenue.ToString("N2") ₺</h4>
+                    <div class="small text-secondary">
+                        <strong class="text-info">@Model.ActiveSalesCount</strong> fiş · Ort. <strong class="text-white">@Model.AverageBasketAmount.ToString("N2") ₺</strong>
+                    </div>
+                </div>
+                <div class="stat-icon bg-primary bg-opacity-25 text-primary finance-kpi-icon">
+                    <i class="bi bi-cash-coin"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-emerald h-100" style="animation-delay: 0.1s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Brüt Satış Kârı</div>
+                    <h4 class="fw-bold mb-1 font-monospace @(Model.GrossProfit >= 0 ? "text-success" : "text-danger")">
+                        @Model.GrossProfit.ToString("N2") ₺
+                    </h4>
+                    <div class="small text-secondary">
+                        SMM: @Model.TotalCostOfGoodsSold.ToString("N2") ₺ · Marj <strong class="text-success">%@Model.GrossMarginPercent.ToString("N1")</strong>
+                    </div>
+                </div>
+                <div class="stat-icon bg-success bg-opacity-25 text-success finance-kpi-icon">
+                    <i class="bi bi-graph-up"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-rose h-100" style="animation-delay: 0.16s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Mağaza Giderleri</div>
+                    <h4 class="fw-bold mb-1 text-danger font-monospace">-@Model.TotalExpenses.ToString("N2") ₺</h4>
+                    <div class="small text-secondary">
+                        <strong class="text-warning">@Model.ExpenseCount</strong> gider kalemi kaydedildi
+                    </div>
+                </div>
+                <div class="stat-icon bg-danger bg-opacity-25 text-danger finance-kpi-icon">
+                    <i class="bi bi-wallet2"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card @(Model.NetProfit >= 0 ? "kpi-amber" : "kpi-rose") h-100" style="animation-delay: 0.22s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Net Kâr / Zarar</div>
+                    <h4 class="fw-bold mb-1 font-monospace @(Model.NetProfit >= 0 ? "text-emerald" : "text-danger")">
+                        @(Model.NetProfit >= 0 ? "+" : "")@Model.NetProfit.ToString("N2") ₺
+                    </h4>
+                    <div class="small text-secondary">
+                        Net Marj: <strong class="@(Model.NetProfit >= 0 ? "text-emerald" : "text-danger")">%@Model.NetMarginPercent.ToString("N1")</strong>
+                        · İndirim: @Model.TotalDiscounts.ToString("N2") ₺
+                    </div>
+                </div>
+                <div class="stat-icon @(Model.NetProfit >= 0 ? "bg-success bg-opacity-25 text-success" : "bg-danger bg-opacity-25 text-danger") finance-kpi-icon">
+                    <i class="bi @(Model.NetProfit >= 0 ? "bi-trophy-fill" : "bi-graph-down-arrow")"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Satır: Gelir vs Gider Trend Grafiği & Ödeme Kanalları -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card dark-panel-card h-100">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 py-3 px-4 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-white">
+                    <i class="bi bi-activity me-2 text-info"></i>Gelir &amp; Gider Trendi (@Model.PeriodLabel)
+                </h6>
+                <span class="badge bg-info bg-opacity-20 text-info border border-info border-opacity-30 small">
+                    KDV Dahil: @Model.TotalTaxAmount.ToString("N2") ₺
+                </span>
+            </div>
+            <div class="card-body p-4">
+                <div style="height: 270px; position: relative;">
+                    <canvas id="financeTrendChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card dark-panel-card h-100">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 py-3 px-4 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-white">
+                    <i class="bi bi-pie-chart-fill me-2 text-warning"></i>Ödeme Kanalları
+                </h6>
+                <span class="small text-secondary">@Model.ActiveSalesCount Fiş</span>
+            </div>
+            <div class="card-body p-4 d-flex flex-column justify-content-between">
+                <div style="height: 170px; position: relative;" class="mb-3">
+                    <canvas id="paymentBreakdownChart"></canvas>
+                </div>
+                <div class="small">
+                    <div class="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25">
+                        <span class="text-success"><i class="bi bi-cash-stack me-1"></i>Nakit</span>
+                        <strong class="text-white font-monospace">@Model.CashTotal.ToString("N2") ₺</strong>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25">
+                        <span class="text-info"><i class="bi bi-credit-card me-1"></i>Kredi Kartı</span>
+                        <strong class="text-white font-monospace">@Model.CardTotal.ToString("N2") ₺</strong>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25">
+                        <span class="text-primary"><i class="bi bi-cup-hot me-1"></i>Yemek Kartı</span>
+                        <strong class="text-white font-monospace">@Model.MealCardTotal.ToString("N2") ₺</strong>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-25">
+                        <span class="text-warning"><i class="bi bi-person-vcard me-1"></i>Cari / Veresiye</span>
+                        <strong class="text-white font-monospace">@Model.CreditAccountTotal.ToString("N2") ₺</strong>
+                    </div>
+                    <div class="d-flex justify-content-between pt-1">
+                        <span class="text-secondary"><i class="bi bi-layers me-1"></i>Parçalı Ödeme</span>
+                        <strong class="text-white font-monospace">@Model.SplitTotal.ToString("N2") ₺</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 3. Satır: En Çok Satan Ürünler & En Çok İade Edilen Ürünler -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card dark-panel-card h-100">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 py-3 px-4 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-white">
+                    <i class="bi bi-award-fill me-2 text-warning"></i>En Çok Satan Ürünler (Top 10)
+                </h6>
+                <span class="badge bg-success bg-opacity-20 text-success border border-success border-opacity-30 small">
+                    @Model.PeriodLabel
+                </span>
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.TopSellingProducts.Any())
+                {
+                    <div class="p-4 text-center text-secondary small">
+                        <i class="bi bi-inbox fs-2 d-block mb-1 opacity-50"></i>
+                        Seçilen dönemde satış kaydı bulunmuyor.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover align-middle mb-0 small" style="--bs-table-bg: transparent;">
+                            <thead>
+                                <tr class="text-secondary border-bottom border-secondary border-opacity-25">
+                                    <th class="ps-4">#</th>
+                                    <th>Ürün</th>
+                                    <th class="text-center">Miktar</th>
+                                    <th class="text-end">Ciro</th>
+                                    <th class="text-end pe-4">Brüt Kâr</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{ int rank = 1; }
+                                @foreach (var item in Model.TopSellingProducts)
+                                {
+                                    <tr>
+                                        <td class="ps-4">
+                                            <span class="badge @(rank == 1 ? "bg-warning text-dark" : rank == 2 ? "bg-light text-dark" : rank == 3 ? "bg-info text-dark" : "bg-secondary bg-opacity-25 text-secondary")">
+                                                @rank
+                                            </span>
+                                        </td>
+                                        <td>
+                                            @if (!item.IsMisc && item.ProductId > 0)
+                                            {
+                                                <a asp-controller="Products" asp-action="Details" asp-route-id="@item.ProductId"
+                                                   class="fw-semibold text-white text-decoration-none hover-info">
+                                                    @item.ProductName
+                                                </a>
+                                            }
+                                            else
+                                            {
+                                                <span class="fw-semibold text-white">@item.ProductName</span>
+                                            }
+                                            <div class="text-secondary font-monospace" style="font-size: 0.7rem;">
+                                                @item.Barcode · @item.ReceiptCount fiş
+                                            </div>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge bg-primary bg-opacity-20 text-info border border-info border-opacity-25">
+                                                @item.TotalQuantity.ToString("0.###") @item.Unit
+                                            </span>
+                                        </td>
+                                        <td class="text-end fw-bold text-white font-monospace">@item.TotalRevenue.ToString("N2") ₺</td>
+                                        <td class="text-end pe-4 fw-bold font-monospace @(item.TotalProfit >= 0 ? "text-success" : "text-danger")">
+                                            +@item.TotalProfit.ToString("N2") ₺
+                                        </td>
+                                    </tr>
+                                    rank++;
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card dark-panel-card h-100">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 py-3 px-4 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-white">
+                    <i class="bi bi-arrow-counterclockwise me-2 text-danger"></i>En Çok İade Edilen Ürünler
+                </h6>
+                <span class="badge bg-danger bg-opacity-20 text-danger border border-danger border-opacity-30 small">
+                    @Model.CancelledSalesCount İptal · %@Model.ReturnRatePercent.ToString("N1") Oran (@Model.CancelledSalesAmount.ToString("N2") ₺)
+                </span>
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.MostReturnedProducts.Any())
+                {
+                    <div class="p-4 text-center text-secondary small">
+                        <i class="bi bi-shield-check fs-2 text-success d-block mb-1 opacity-75"></i>
+                        Seçilen dönemde iade / iptal edilen ürün bulunmuyor.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover align-middle mb-0 small" style="--bs-table-bg: transparent;">
+                            <thead>
+                                <tr class="text-secondary border-bottom border-secondary border-opacity-25">
+                                    <th class="ps-4">Ürün</th>
+                                    <th class="text-center">İade Fişi</th>
+                                    <th class="text-center">İade Miktarı</th>
+                                    <th class="text-end pe-4">İade Tutarı</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var ret in Model.MostReturnedProducts)
+                                {
+                                    <tr>
+                                        <td class="ps-4">
+                                            @if (!ret.IsMisc && ret.ProductId > 0)
+                                            {
+                                                <a asp-controller="Products" asp-action="Details" asp-route-id="@ret.ProductId"
+                                                   class="fw-semibold text-white text-decoration-none hover-info">
+                                                    @ret.ProductName
+                                                </a>
+                                            }
+                                            else
+                                            {
+                                                <span class="fw-semibold text-white">@ret.ProductName</span>
+                                            }
+                                            <div class="text-secondary font-monospace" style="font-size: 0.7rem;">@ret.Barcode</div>
+                                        </td>
+                                        <td class="text-center text-secondary">@ret.CancelledReceiptCount fiş</td>
+                                        <td class="text-center">
+                                            <span class="badge bg-danger bg-opacity-20 text-danger border border-danger border-opacity-30">
+                                                @ret.ReturnedQuantity.ToString("0.###") @ret.Unit
+                                            </span>
+                                        </td>
+                                        <td class="text-end pe-4 fw-bold text-danger font-monospace">-@ret.ReturnedAmount.ToString("N2") ₺</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 4. Satır: KDV Kırılımı (Z-Raporu), Reyon Performansı, Gider Dağılımı & Kasiyerler -->
+<div class="row g-4">
+    <!-- KDV Kırılımı -->
+    <div class="col-lg-6">
+        <div class="card dark-panel-card h-100">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 py-3 px-4">
+                <h6 class="fw-bold mb-0 text-white">
+                    <i class="bi bi-percent me-2 text-info"></i>KDV Oranı Bazlı Kırılım (Z-Raporu Özeti)
+                </h6>
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.TaxBreakdowns.Any())
+                {
+                    <div class="p-4 text-center text-secondary small">KDV verisi bulunmuyor.</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-dark align-middle mb-0 small" style="--bs-table-bg: transparent;">
+                            <thead>
+                                <tr class="text-secondary border-bottom border-secondary border-opacity-25">
+                                    <th class="ps-4">KDV Oranı</th>
+                                    <th class="text-end">Matrah (KDV Hariç)</th>
+                                    <th class="text-end">KDV Tutarı</th>
+                                    <th class="text-end pe-4">Toplam (KDV Dahil)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var tb in Model.TaxBreakdowns)
+                                {
+                                    <tr>
+                                        <td class="ps-4"><span class="tax-rate-pill">%@tb.TaxRate</span></td>
+                                        <td class="text-end font-monospace text-secondary">@tb.NetBaseAmount.ToString("N2") ₺</td>
+                                        <td class="text-end font-monospace text-info fw-semibold">@tb.TaxAmount.ToString("N2") ₺</td>
+                                        <td class="text-end pe-4 font-monospace text-white fw-bold">@tb.GrossAmount.ToString("N2") ₺</td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot class="border-top border-secondary border-opacity-50">
+                                <tr class="fw-bold">
+                                    <td class="ps-4 text-warning">TOPLAM</td>
+                                    <td class="text-end font-monospace text-white">@Model.TaxBreakdowns.Sum(x => x.NetBaseAmount).ToString("N2") ₺</td>
+                                    <td class="text-end font-monospace text-info">@Model.TotalTaxAmount.ToString("N2") ₺</td>
+                                    <td class="text-end pe-4 font-monospace text-warning">@Model.TaxBreakdowns.Sum(x => x.GrossAmount).ToString("N2") ₺</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Reyon / Kategori Performansı -->
+    <div class="col-lg-6">
+        <div class="card dark-panel-card h-100">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 py-3 px-4">
+                <h6 class="fw-bold mb-0 text-white">
+                    <i class="bi bi-tags-fill me-2 text-warning"></i>Reyon / Kategori Bazlı Satış &amp; Kâr
+                </h6>
+            </div>
+            <div class="card-body p-3 px-4">
+                @if (!Model.CategoryPerformances.Any())
+                {
+                    <div class="p-3 text-center text-secondary small">Kategori satış verisi bulunmuyor.</div>
+                }
+                else
+                {
+                    @foreach (var cat in Model.CategoryPerformances)
+                    {
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center small mb-1">
+                                <span class="fw-semibold text-white">@cat.CategoryName</span>
+                                <span class="font-monospace">
+                                    <strong class="text-white">@cat.TotalRevenue.ToString("N2") ₺</strong>
+                                    <span class="text-success ms-1">(+@cat.TotalProfit.ToString("N2") ₺)</span>
+                                    <span class="text-secondary ms-1">%@cat.SharePercent.ToString("N1")</span>
+                                </span>
+                            </div>
+                            <div class="progress bg-dark" style="height: 6px;">
+                                <div class="progress-bar bg-info" role="progressbar" style="width: @cat.SharePercent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Gider Dağılımı -->
+    <div class="col-lg-6">
+        <div class="card dark-panel-card h-100">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 py-3 px-4 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-white">
+                    <i class="bi bi-wallet2 me-2 text-danger"></i>Gider Kalemleri Dağılımı
+                </h6>
+                <a asp-action="Expenses" class="btn-view-history" title="Tüm gider kayıtlarını görüntüle">
+                    <i class="bi bi-wallet2"></i>
+                    <span>Tüm Giderler</span>
+                    <i class="bi bi-arrow-right arrow-icon"></i>
+                </a>
+            </div>
+            <div class="card-body p-3 px-4">
+                @if (!Model.ExpenseBreakdowns.Any())
+                {
+                    <div class="p-3 text-center text-secondary small">Bu dönemde kayıtlı gider bulunmuyor.</div>
+                }
+                else
+                {
+                    @foreach (var exp in Model.ExpenseBreakdowns)
+                    {
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center small mb-1">
+                                <span class="fw-semibold text-white">@exp.CategoryName <span class="text-secondary">(@exp.Count kayıt)</span></span>
+                                <span class="font-monospace text-danger fw-bold">
+                                    -@exp.TotalAmount.ToString("N2") ₺ <span class="text-secondary fw-normal">(%@exp.SharePercent.ToString("N1"))</span>
+                                </span>
+                            </div>
+                            <div class="progress bg-dark" style="height: 6px;">
+                                <div class="progress-bar bg-danger" role="progressbar" style="width: @exp.SharePercent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Kasiyer Performansı -->
+    <div class="col-lg-6">
+        <div class="card dark-panel-card h-100">
+            <div class="card-header bg-transparent border-secondary border-opacity-25 py-3 px-4">
+                <h6 class="fw-bold mb-0 text-white">
+                    <i class="bi bi-person-badge-fill me-2 text-success"></i>Kasiyer Satış Performansı
+                </h6>
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.CashierPerformances.Any())
+                {
+                    <div class="p-4 text-center text-secondary small">Kasiyer satış verisi bulunmuyor.</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-dark align-middle mb-0 small" style="--bs-table-bg: transparent;">
+                            <thead>
+                                <tr class="text-secondary border-bottom border-secondary border-opacity-25">
+                                    <th class="ps-4">Kasiyer</th>
+                                    <th class="text-center">Satış Fişi</th>
+                                    <th class="text-center">İptal/İade</th>
+                                    <th class="text-end pe-4">Toplam Ciro</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var c in Model.CashierPerformances)
+                                {
+                                    <tr>
+                                        <td class="ps-4 fw-semibold text-white">@c.CashierName</td>
+                                        <td class="text-center text-info fw-semibold">@c.SalesCount</td>
+                                        <td class="text-center">
+                                            <span class="badge @(c.CancelledCount > 0 ? "bg-danger bg-opacity-20 text-danger" : "bg-secondary bg-opacity-25 text-secondary")">
+                                                @c.CancelledCount
+                                            </span>
+                                        </td>
+                                        <td class="text-end pe-4 font-monospace fw-bold text-success">@c.TotalRevenue.ToString("N2") ₺</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 80mm / DETAYLI Z-RAPORU ÖNİZLEME & YAZDIRMA MODALI -->
+<div class="modal fade" id="zReportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
+        <div class="modal-content dark-panel-card border-warning border-opacity-50">
+            <div class="modal-header border-secondary border-opacity-25 py-2">
+                <h6 class="modal-title fw-bold text-white small">
+                    <i class="bi bi-printer-fill text-warning me-2"></i>Detaylı Z-Raporu (Mali Mutabakat)
+                </h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div id="printableThermalReceipt" class="thermal-receipt-paper">
+                    <div class="text-center mb-2">
+                        <div class="fw-bold fs-5">SEPETMARKET</div>
+                        <div class="small fw-bold">DETAYLI Z-RAPORU / MALİ ÖZET</div>
+                        <div class="small text-muted" style="font-size: 0.7rem;">Dönem: @Model.PeriodLabel</div>
+                        <div class="small text-muted" style="font-size: 0.68rem;">Rapor Tarihi: @DateTime.Now.ToString("dd.MM.yyyy HH:mm")</div>
+                    </div>
+
+                    <div class="receipt-divider"></div>
+
+                    <div class="small fw-bold mb-1">SATIŞ &amp; CİRO ÖZETİ</div>
+                    <div class="d-flex justify-content-between small"><span>Geçerli Fiş Adedi:</span><strong>@Model.ActiveSalesCount</strong></div>
+                    <div class="d-flex justify-content-between small"><span>İptal / İade Fişi:</span><strong>@Model.CancelledSalesCount (@Model.CancelledSalesAmount.ToString("N2") ₺)</strong></div>
+                    <div class="d-flex justify-content-between small"><span>Brüt Satış Toplamı:</span><span>@Model.TotalSubTotal.ToString("N2") ₺</span></div>
+                    <div class="d-flex justify-content-between small"><span>Toplam İndirim:</span><span>-@Model.TotalDiscounts.ToString("N2") ₺</span></div>
+                    <div class="d-flex justify-content-between small fw-bold"><span>NET CİRO:</span><span>@Model.TotalRevenue.ToString("N2") ₺</span></div>
+
+                    <div class="receipt-divider"></div>
+
+                    <div class="small fw-bold mb-1">ÖDEME KANALLARI MUTABAKATI</div>
+                    <div class="d-flex justify-content-between small"><span>Nakit Tahsilat:</span><span>@Model.CashTotal.ToString("N2") ₺</span></div>
+                    <div class="d-flex justify-content-between small"><span>Kredi Kartı (POS):</span><span>@Model.CardTotal.ToString("N2") ₺</span></div>
+                    <div class="d-flex justify-content-between small"><span>Yemek Kartı:</span><span>@Model.MealCardTotal.ToString("N2") ₺</span></div>
+                    <div class="d-flex justify-content-between small"><span>Cari / Veresiye:</span><span>@Model.CreditAccountTotal.ToString("N2") ₺</span></div>
+                    <div class="d-flex justify-content-between small"><span>Parçalı Ödeme:</span><span>@Model.SplitTotal.ToString("N2") ₺</span></div>
+
+                    <div class="receipt-divider"></div>
+
+                    <div class="small fw-bold mb-1">KDV KIRILIMI</div>
+                    @foreach (var tb in Model.TaxBreakdowns)
+                    {
+                        <div class="d-flex justify-content-between small">
+                            <span>KDV %@tb.TaxRate (Matrah: @tb.NetBaseAmount.ToString("N2")):</span>
+                            <span>@tb.TaxAmount.ToString("N2") ₺</span>
+                        </div>
+                    }
+                    <div class="d-flex justify-content-between small fw-bold mt-1">
+                        <span>TOPLAM KDV:</span><span>@Model.TotalTaxAmount.ToString("N2") ₺</span>
+                    </div>
+
+                    <div class="receipt-divider"></div>
+
+                    <div class="small fw-bold mb-1">KÂRLILIK &amp; GİDER ÖZETİ</div>
+                    <div class="d-flex justify-content-between small"><span>Satılan Mal Maliyeti:</span><span>-@Model.TotalCostOfGoodsSold.ToString("N2") ₺</span></div>
+                    <div class="d-flex justify-content-between small"><span>Brüt Satış Kârı:</span><span>@Model.GrossProfit.ToString("N2") ₺</span></div>
+                    <div class="d-flex justify-content-between small"><span>Mağaza Giderleri (@Model.ExpenseCount):</span><span>-@Model.TotalExpenses.ToString("N2") ₺</span></div>
+                    <div class="d-flex justify-content-between small fw-bold fs-6 mt-1">
+                        <span>NET KÂR:</span><span>@Model.NetProfit.ToString("N2") ₺</span>
+                    </div>
+
+                    <div class="receipt-divider"></div>
+                    <div class="text-center small text-muted" style="font-size: 0.65rem;">
+                        SEPETMARKET POS · BİLGİ AMAÇLI Z-RAPORUDUR
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2 mt-3">
+                    <button type="button" class="btn btn-outline-secondary w-50 py-2" data-bs-dismiss="modal">Kapat</button>
+                    <button type="button" class="btn-receipt-print w-50 justify-content-center py-2" onclick="window.print()">
+                        <i class="bi bi-printer-fill"></i>
+                        <span>Z-Raporunu Yazdır</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script>
+        function openZReportModal() {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('zReportModal')).show();
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof Chart === 'undefined') return;
+
+            const labels = @Html.Raw(trendLabelsJson);
+            const revData = @Html.Raw(trendRevJson);
+            const expData = @Html.Raw(trendExpJson);
+            const payData = @Html.Raw(payDataJson);
+
+            const trendCtx = document.getElementById('financeTrendChart');
+            if (trendCtx) {
+                new Chart(trendCtx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'Satış Cirosu (₺)',
+                                data: revData,
+                                borderColor: '#38bdf8',
+                                backgroundColor: 'rgba(56, 189, 248, 0.16)',
+                                borderWidth: 2.5,
+                                fill: true,
+                                tension: 0.35,
+                                pointRadius: 3
+                            },
+                            {
+                                label: 'Giderler (₺)',
+                                data: expData,
+                                borderColor: '#f87171',
+                                backgroundColor: 'rgba(248, 113, 113, 0.12)',
+                                borderWidth: 2,
+                                fill: true,
+                                tension: 0.35,
+                                pointRadius: 3
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { labels: { color: '#cbd5e1', font: { size: 12 } } }
+                        },
+                        scales: {
+                            x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148, 163, 184, 0.08)' } },
+                            y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148, 163, 184, 0.08)' }, beginAtZero: true }
+                        }
+                    }
+                });
+            }
+
+            const payCtx = document.getElementById('paymentBreakdownChart');
+            if (payCtx) {
+                const hasPay = payData.some(v => v > 0);
+                new Chart(payCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Nakit', 'Kredi Kartı', 'Yemek Kartı', 'Cari Hesap', 'Parçalı'],
+                        datasets: [{
+                            data: hasPay ? payData : [1],
+                            backgroundColor: hasPay
+                                ? ['#22c55e', '#38bdf8', '#6366f1', '#f59e0b', '#94a3b8']
+                                : ['rgba(148,163,184,0.2)'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '66%',
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { enabled: hasPay }
+                        }
+                    }
+                });
+            }
+        });
+    </script>
+}

@@ -1,0 +1,1167 @@
+@model SepetMarket.Models.ViewModels.PagedResult<SepetMarket.Models.Entities.Sale>
+@using SepetMarket.Models.Enums
+@using SepetMarket.Models.ViewModels
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Satış Fişleri & İade Yönetimi";
+
+    int activeCount = ViewBag.ActiveCount ?? 0;
+    int cancelledCount = ViewBag.CancelledCount ?? 0;
+    decimal totalActiveRevenue = ViewBag.TotalActiveRevenue ?? 0m;
+    decimal totalCancelledAmount = ViewBag.TotalCancelledAmount ?? 0m;
+    decimal totalCashAmount = ViewBag.TotalCashAmount ?? 0m;
+    decimal totalCardAmount = ViewBag.TotalCardAmount ?? 0m;
+    decimal totalCreditAmount = ViewBag.TotalCreditAmount ?? 0m;
+
+    PaymentMethod? selectedPaymentMethod = ViewBag.PaymentMethod as PaymentMethod?;
+    string selectedStatus = ViewBag.Status as string ?? "";
+    string startDateStr = ViewBag.StartDate as string ?? "";
+    string endDateStr = ViewBag.EndDate as string ?? "";
+    string searchStr = ViewBag.Search as string ?? "";
+
+    bool isFiltered = !string.IsNullOrWhiteSpace(searchStr)
+        || selectedPaymentMethod.HasValue
+        || !string.IsNullOrWhiteSpace(selectedStatus)
+        || !string.IsNullOrWhiteSpace(startDateStr)
+        || !string.IsNullOrWhiteSpace(endDateStr);
+
+    var jsonCaseOpts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+
+    var salesPageJson = JsonSerializer.Serialize(Model.Items.Select(rs =>
+    {
+        List<PosSplitPaymentItemDto>? parsedSplits = null;
+        if (!string.IsNullOrWhiteSpace(rs.SplitDetails))
+        {
+            try { parsedSplits = JsonSerializer.Deserialize<List<PosSplitPaymentItemDto>>(rs.SplitDetails, jsonCaseOpts); }
+            catch { }
+        }
+        return new
+        {
+            saleId = rs.Id,
+            receiptNo = rs.ReceiptNo,
+            saleDate = rs.SaleDate.ToString("dd.MM.yyyy HH:mm"),
+            cashier = rs.AppUser?.FullName ?? rs.AppUser?.UserName ?? "Kasiyer",
+            paymentMethod = (int)rs.PaymentMethod,
+            subTotal = rs.SubTotal,
+            discountAmount = rs.DiscountAmount,
+            totalAmount = rs.TotalAmount,
+            cashPaid = rs.CashPaid,
+            cardPaid = rs.CardPaid,
+            customerId = rs.CustomerId,
+            customerName = rs.Customer?.FullName ?? "",
+            customerPhone = rs.Customer?.Phone ?? "",
+            currentCustomerDebt = rs.Customer?.CurrentDebt ?? 0m,
+            isCancelled = rs.IsCancelled,
+            cancelledAt = rs.CancelledAt?.ToString("dd.MM.yyyy HH:mm") ?? "",
+            cancelReason = rs.CancelReason ?? "",
+            splitDetails = parsedSplits?.Select(sp => new
+            {
+                type = sp.Type,
+                title = sp.Title,
+                amount = sp.Amount,
+                note = sp.Note ?? "",
+                approvalCode = sp.ApprovalCode ?? ""
+            }).ToList(),
+            items = rs.SaleItems.Select(si => new
+            {
+                productId = si.ProductId,
+                barcode = si.Barcode,
+                productName = si.ProductName,
+                quantity = si.Quantity,
+                unitPrice = si.UnitPrice,
+                taxRate = si.TaxRate,
+                lineTotal = si.LineTotal
+            }).ToList()
+        };
+    }));
+}
+
+@Html.AntiForgeryToken()
+
+<!-- Üst Özet Kartları -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Listelenen Satış Fişi</div>
+                    <h4 class="fw-bold mb-1 text-white">@Model.TotalCount Fiş</h4>
+                    <div class="d-flex align-items-center gap-1 mt-1">
+                        <span class="badge rounded-pill bg-success bg-opacity-20 text-success border border-success border-opacity-30 px-2 py-1" style="font-size: 0.68rem;">
+                            <i class="bi bi-check2 me-1"></i>@activeCount Geçerli
+                        </span>
+                        <span class="badge rounded-pill bg-danger bg-opacity-20 text-danger border border-danger border-opacity-30 px-2 py-1" style="font-size: 0.68rem;">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>@cancelledCount İade
+                        </span>
+                    </div>
+                </div>
+                <div class="stat-icon bg-primary bg-opacity-25 text-primary">
+                    <i class="bi bi-receipt-cutoff"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Net Satış Cirosu</div>
+                    <h4 class="fw-bold mb-1 text-success">@totalActiveRevenue.ToString("N2") ₺</h4>
+                    <span class="badge rounded-pill bg-success bg-opacity-15 text-success border border-success border-opacity-25 px-2 py-1" style="font-size: 0.68rem;">
+                        <i class="bi bi-cash-stack me-1"></i>İade hariç net ciro
+                    </span>
+                </div>
+                <div class="stat-icon bg-success bg-opacity-25 text-success">
+                    <i class="bi bi-cash-stack"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div class="flex-grow-1 me-3">
+                    <div class="text-secondary small fw-semibold mb-2">Tahsilat & Ödeme Dağılımı</div>
+                    <div class="d-flex flex-column gap-1">
+                        <div class="stat-pill-row pill-cash">
+                            <span class="d-flex align-items-center gap-1">
+                                <i class="bi bi-cash-stack"></i>Nakit
+                            </span>
+                            <span class="font-monospace fw-bold">@totalCashAmount.ToString("N2") ₺</span>
+                        </div>
+                        <div class="stat-pill-row pill-card">
+                            <span class="d-flex align-items-center gap-1">
+                                <i class="bi bi-credit-card-2-front"></i>Kart & POS
+                            </span>
+                            <span class="font-monospace fw-bold">@totalCardAmount.ToString("N2") ₺</span>
+                        </div>
+                        <div class="stat-pill-row pill-credit">
+                            <span class="d-flex align-items-center gap-1">
+                                <i class="bi bi-journal-bookmark"></i>Cari / Açık
+                            </span>
+                            <span class="font-monospace fw-bold">@totalCreditAmount.ToString("N2") ₺</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="stat-icon bg-info bg-opacity-25 text-info flex-shrink-0" title="Tahsilat ve Ödeme Kanalları">
+                    <i class="bi bi-wallet2"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">İade / İptal Tutarı</div>
+                    <h4 class="fw-bold mb-1 @(cancelledCount > 0 ? "text-danger" : "text-secondary")">@totalCancelledAmount.ToString("N2") ₺</h4>
+                    <span class="badge rounded-pill bg-danger bg-opacity-20 text-danger border border-danger border-opacity-30 px-2 py-1" style="font-size: 0.68rem;">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>Toplam @cancelledCount İade Fişi
+                    </span>
+                </div>
+                <div class="stat-icon bg-danger bg-opacity-25 text-danger">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Başlık Barı -->
+<div class="card dark-panel-card mb-4">
+    <div class="card-body py-3 px-4">
+        <h6 class="fw-bold mb-0 text-white">
+            <i class="bi bi-receipt-cutoff me-2 text-info"></i>Tüm Satış Fişleri & İade Yönetimi
+        </h6>
+    </div>
+</div>
+
+<!-- Filtreleme Alanı (Özel Kapsül Input & Tom Select Tasarımı) -->
+<div class="card dark-panel-card mb-4" style="position: relative; z-index: 50;">
+    <div class="card-body p-3">
+        <form method="get" asp-action="Index" id="salesFilterForm" class="row g-3 align-items-center">
+            <!-- Fiş No Arama Kutusu -->
+            <div class="col-md-6 col-lg-3">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon">
+                        <i class="bi bi-receipt"></i>
+                    </span>
+                    <input type="text" name="search" value="@searchStr" class="pos-capsule-input"
+                           placeholder="Fiş No ile arayınız..." autocomplete="off" />
+                </div>
+            </div>
+
+            <!-- Ödeme Şekli Seçimi (Tom Select) -->
+            <div class="col-md-6 col-lg-2">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon icon-purple">
+                        <i class="bi bi-credit-card-2-front"></i>
+                    </span>
+                    <select id="paymentMethodTomSelect" name="paymentMethod" placeholder="Ödeme şekli..." autocomplete="off">
+                        <option value="">Tüm Ödeme Şekilleri</option>
+                        <option value="1" selected="@(selectedPaymentMethod == PaymentMethod.Cash)">Nakit</option>
+                        <option value="2" selected="@(selectedPaymentMethod == PaymentMethod.CreditCard)">Kredi Kartı</option>
+                        <option value="3" selected="@(selectedPaymentMethod == PaymentMethod.Split)">Parçalı Ödeme</option>
+                        <option value="4" selected="@(selectedPaymentMethod == PaymentMethod.MealCard)">Yemek Kartı</option>
+                        <option value="5" selected="@(selectedPaymentMethod == PaymentMethod.CreditAccount)">Cari / Açık Hesap</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Fiş Durumu Seçimi (Tom Select) -->
+            <div class="col-md-4 col-lg-2">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon icon-purple">
+                        <i class="bi bi-sliders2"></i>
+                    </span>
+                    <select id="saleStatusTomSelect" name="status" placeholder="Fiş durumu..." autocomplete="off">
+                        <option value="">Tüm Durumlar</option>
+                        <option value="active" selected="@(selectedStatus == "active")">Tamamlanan (Geçerli)</option>
+                        <option value="cancelled" selected="@(selectedStatus == "cancelled")">İade / İptal Edilen</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Başlangıç Tarihi -->
+            <div class="col-md-4 col-lg-2">
+                <div class="pos-field-capsule" title="Başlangıç Tarihi">
+                    <span class="pos-field-icon">
+                        <i class="bi bi-calendar-event"></i>
+                    </span>
+                    <input type="date" name="startDate" id="salesStartDateInput" value="@startDateStr" class="pos-capsule-input"
+                           title="Başlangıç Tarihi" />
+                </div>
+            </div>
+
+            <!-- Bitiş Tarihi -->
+            <div class="col-md-4 col-lg-2">
+                <div class="pos-field-capsule" title="Bitiş Tarihi">
+                    <span class="pos-field-icon">
+                        <i class="bi bi-calendar-event"></i>
+                    </span>
+                    <input type="date" name="endDate" id="salesEndDateInput" value="@endDateStr" class="pos-capsule-input"
+                           title="Bitiş Tarihi" />
+                </div>
+            </div>
+
+            <!-- Filtrele & Temizle Butonları -->
+            <div class="col-12 col-lg-1 d-flex justify-content-lg-end gap-2">
+                <button type="submit" class="btn-filter-submit w-100 justify-content-center" title="Filtrele">
+                    <i class="bi bi-funnel-fill"></i>
+                    <span class="d-lg-none">Filtrele</span>
+                </button>
+                @if (isFiltered)
+                {
+                    <a asp-action="Index" class="btn-filter-reset" title="Filtreyi Temizle">
+                        <i class="bi bi-x-circle-fill"></i>
+                        <span class="d-lg-none">Temizle</span>
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Satış Fişleri Tablosu -->
+<div class="card dark-panel-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0 table-sales" style="--bs-table-bg: transparent;">
+                <thead>
+                    <tr class="text-secondary small border-bottom border-secondary border-opacity-25">
+                        <th class="ps-3">Fiş No</th>
+                        <th>Tarih & Saat</th>
+                        <th>Kasiyer</th>
+                        <th>Müşteri / Cari</th>
+                        <th>Ürün Kalemleri</th>
+                        <th>Ödeme Şekli & Kanal</th>
+                        <th class="text-end">İndirim</th>
+                        <th class="text-end">Toplam Tutar</th>
+                        <th class="text-center">Durum</th>
+                        <th class="text-end pe-3">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Items.Any())
+                    {
+                        <tr>
+                            <td colspan="10" class="text-center py-5 text-secondary">
+                                <i class="bi bi-receipt-cutoff fs-1 d-block mb-2 opacity-50"></i>
+                                Aradığınız kriterlere uygun satış fişi bulunamadı.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var sale in Model.Items)
+                        {
+                            var itemCount = sale.SaleItems?.Count ?? 0;
+                            var totalQty = sale.SaleItems?.Sum(x => x.Quantity) ?? 0;
+
+                            List<PosSplitPaymentItemDto>? splits = null;
+                            if (sale.PaymentMethod == PaymentMethod.Split && !string.IsNullOrWhiteSpace(sale.SplitDetails))
+                            {
+                                try { splits = JsonSerializer.Deserialize<List<PosSplitPaymentItemDto>>(sale.SplitDetails, jsonCaseOpts); }
+                                catch { }
+                            }
+
+                            <tr id="sales-page-row-@sale.Id" class="@(sale.IsCancelled ? "opacity-75" : "")">
+                                <td class="ps-3">
+                                    <button type="button" class="btn p-0 border-0 text-decoration-none text-start"
+                                            onclick="openSaleReceiptDetailModal(@sale.Id)"
+                                            title="Fiş detayını ve 80mm termal fişi görüntüle">
+                                        <span class="sale-receipt-pill @(sale.IsCancelled ? "is-cancelled" : "")">
+                                            <i class="bi bi-receipt"></i>
+                                            <span>@sale.ReceiptNo</span>
+                                        </span>
+                                    </button>
+                                </td>
+                                <td>
+                                    <span class="sale-date-pill">
+                                        <i class="bi bi-clock-history"></i>
+                                        <span>@sale.SaleDate.ToString("dd.MM.yyyy HH:mm")</span>
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="sale-cashier-pill" title="@(sale.AppUser?.FullName ?? sale.AppUser?.UserName ?? "Kasiyer")">
+                                        <i class="bi bi-person-badge"></i>
+                                        <span>@(sale.AppUser?.FullName ?? sale.AppUser?.UserName ?? "Kasiyer")</span>
+                                    </span>
+                                </td>
+                                <td>
+                                    @if (sale.Customer != null)
+                                    {
+                                        <span class="pos-pay-method-pill pay-credit" style="max-width: 145px;"
+                                              title="Cari Müşteri: @sale.Customer.FullName (Güncel Borç: @sale.Customer.CurrentDebt.ToString("N2") ₺)">
+                                            <i class="bi bi-person-vcard-fill"></i>
+                                            <span>@sale.Customer.FullName</span>
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="pos-pay-method-pill pay-retail" style="max-width: 130px;" title="Perakende Müşteri">
+                                            <i class="bi bi-person"></i><span>Perakende</span>
+                                        </span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="sale-items-pill" title="@string.Join(", ", sale.SaleItems?.Select(i => $"{i.ProductName} x{i.Quantity:0.###}") ?? Array.Empty<string>())">
+                                        <i class="bi bi-box-seam"></i><span>@itemCount Kalem (@totalQty.ToString("0.###"))</span>
+                                    </span>
+                                </td>
+                                <td>
+                                    @switch (sale.PaymentMethod)
+                                    {
+                                        case PaymentMethod.Cash:
+                                            <span class="pos-pay-method-pill pay-cash">
+                                                <i class="bi bi-cash-stack"></i><span>Nakit</span>
+                                            </span>
+                                            break;
+                                        case PaymentMethod.CreditCard:
+                                            <span class="pos-pay-method-pill pay-card">
+                                                <i class="bi bi-credit-card-2-front-fill"></i><span>Kredi Kartı</span>
+                                            </span>
+                                            break;
+                                        case PaymentMethod.MealCard:
+                                            <span class="pos-pay-method-pill pay-meal">
+                                                <i class="bi bi-cup-hot-fill"></i><span>Yemek Kartı</span>
+                                            </span>
+                                            break;
+                                        case PaymentMethod.CreditAccount:
+                                            <span class="pos-pay-method-pill pay-credit">
+                                                <i class="bi bi-journal-bookmark-fill"></i><span>Cari / Veresiye</span>
+                                            </span>
+                                            break;
+                                        case PaymentMethod.Split:
+                                            <span class="pos-pay-method-pill pay-split" title="@(splits != null && splits.Any() ? string.Join(" + ", splits.Select(sp => $"{sp.Title}: {sp.Amount:N2}₺")) : "")">
+                                                <i class="bi bi-diagram-3-fill"></i><span>Parçalı (@(splits?.Count ?? 2) Kanal)</span>
+                                            </span>
+                                            break;
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    @if (sale.DiscountAmount > 0)
+                                    {
+                                        <span class="badge rounded-pill bg-danger bg-opacity-20 text-danger border border-danger border-opacity-40 px-2 py-1" style="font-size: 0.7rem;">
+                                            -@sale.DiscountAmount.ToString("N2") ₺
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-secondary small opacity-50 px-2">-</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <span class="sale-amount-pill @(sale.IsCancelled ? "is-cancelled" : "")">
+                                        @sale.TotalAmount.ToString("N2") ₺
+                                    </span>
+                                </td>
+                                <td class="text-center" id="sales-page-status-@sale.Id">
+                                    @if (sale.IsCancelled)
+                                    {
+                                        <div class="d-inline-flex flex-column align-items-center">
+                                            <span class="badge rounded-pill bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50 px-2 py-1" style="font-size: 0.7rem;">
+                                                <i class="bi bi-x-circle-fill me-1"></i>İade
+                                            </span>
+                                            @if (sale.CancelledAt.HasValue)
+                                            {
+                                                <small class="text-secondary mt-1" style="font-size: 0.65rem;" title="@sale.CancelReason">
+                                                    @sale.CancelledAt.Value.ToString("dd.MM HH:mm")
+                                                </small>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill bg-success bg-opacity-20 text-emerald border border-success border-opacity-40 px-2 py-1" style="font-size: 0.7rem;">
+                                            <i class="bi bi-check-circle-fill me-1"></i>Tamamlandı
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-end pe-3">
+                                    <div class="d-inline-flex align-items-center gap-1" id="sales-page-actions-@sale.Id">
+                                        <button type="button" class="pos-refund-row-btn btn-row-print"
+                                                onclick="openSaleReceiptDetailModal(@sale.Id)"
+                                                title="80mm Termal Fiş Görüntüle & Yazdır">
+                                            <i class="bi bi-printer-fill"></i>
+                                            <span>Fiş</span>
+                                        </button>
+                                        @if (!sale.IsCancelled)
+                                        {
+                                            <button type="button" id="sales-page-refund-btn-@sale.Id"
+                                                    class="pos-refund-row-btn btn-row-refund"
+                                                    onclick="openSaleRefundModal(@sale.Id)"
+                                                    title="Bu fiş için POS/Bakiye iadesi başlat">
+                                                <i class="bi bi-arrow-counterclockwise"></i>
+                                                <span>İade</span>
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Sayfalama Component (Max 10 Kayıt / Sayfa) -->
+        @await Component.InvokeAsync("Pagination", Model)
+    </div>
+</div>
+
+<!-- 1. 80mm TERMAL FİŞ DETAYI & YAZDIRMA MODALI -->
+<div class="modal fade" id="saleReceiptDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
+        <div class="modal-content dark-panel-card border-secondary">
+            <div class="modal-header border-secondary border-opacity-25 py-2">
+                <h6 class="modal-title fw-bold text-white">
+                    <i class="bi bi-printer-fill text-warning me-2"></i>80mm Termal Satış Fişi
+                </h6>
+                <button type="button" class="qs-modal-close-btn ms-auto flex-shrink-0" data-bs-dismiss="modal" title="Kapat [ESC]">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <div class="modal-body p-3">
+                <div id="thermalPrintArea" class="thermal-receipt-paper">
+                    <div class="text-center mb-2">
+                        <div class="fw-bold fs-6">SEPETMARKET PERAKENDE A.Ş.</div>
+                        <div style="font-size: 0.72rem;">MERKEZ ŞUBE • BİLGİ & SATIŞ FİŞİ</div>
+                        <div style="font-size: 0.7rem;" id="dtlReceiptDate">--.--.---- --:--</div>
+                        <div style="font-size: 0.72rem;" class="fw-bold mt-1" id="dtlReceiptNo">FİŞ NO: -</div>
+                        <div style="font-size: 0.7rem;" id="dtlCashier">KASİYER: -</div>
+                    </div>
+
+                    <div id="dtlCancelledBanner" class="d-none text-center fw-bold py-1 mb-2"
+                         style="border: 1px dashed #dc2626; color: #dc2626; font-size: 0.74rem; background: #fef2f2;">
+                        *** İADE / İPTAL EDİLMİŞ FİŞ ***
+                        <div id="dtlCancelledReason" class="fw-normal" style="font-size: 0.68rem;"></div>
+                    </div>
+
+                    <div id="dtlCustomerBanner" class="d-none text-center fw-bold py-1 mb-1"
+                         style="border: 1px solid #111; font-size: 0.73rem;">
+                        *** CARİ / AÇIK HESAP SATIŞ FİŞİ ***
+                        <div id="dtlCustomerName" class="fw-normal" style="font-size: 0.7rem;"></div>
+                    </div>
+
+                    <div class="receipt-divider"></div>
+
+                    <table class="w-100 receipt-items-table" style="font-size: 0.74rem;">
+                        <thead>
+                            <tr>
+                                <th>ÜRÜN</th>
+                                <th class="text-center">ADxFİYAT</th>
+                                <th class="text-end">TUTAR</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dtlItemsBody"></tbody>
+                    </table>
+
+                    <div class="receipt-divider"></div>
+
+                    <div class="d-flex justify-content-between" style="font-size: 0.75rem;">
+                        <span>ARA TOPLAM:</span>
+                        <span id="dtlSubTotal">0,00 ₺</span>
+                    </div>
+                    <div class="d-flex justify-content-between d-none" id="dtlDiscountRow" style="font-size: 0.75rem;">
+                        <span>İNDİRİM:</span>
+                        <span id="dtlDiscount">-0,00 ₺</span>
+                    </div>
+                    <div class="d-flex justify-content-between fw-bold fs-6 mt-1">
+                        <span>GENEL TOPLAM:</span>
+                        <span id="dtlGrandTotal">0,00 ₺</span>
+                    </div>
+
+                    <div class="receipt-divider"></div>
+
+                    <div class="d-flex justify-content-between" style="font-size: 0.73rem;">
+                        <span>ÖDEME ŞEKLİ:</span>
+                        <strong id="dtlPaymentMethod">NAKİT</strong>
+                    </div>
+                    <div id="dtlSplitBreakdown" class="d-none mt-1" style="font-size: 0.7rem; border-top: 1px dotted #9ca3af; padding-top: 3px;">
+                    </div>
+
+                    <div class="receipt-divider"></div>
+                    <div class="text-center" style="font-size: 0.68rem;">
+                        BİZİ TERCİH ETTİĞİNİZ İÇİN TEŞEKKÜRLER<br />
+                        MALİ DEĞERİ YOKTUR • BİLGİ FİŞİDİR
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2 mt-3">
+                    <button type="button" class="btn-form-cancel w-50 justify-content-center py-2" data-bs-dismiss="modal">
+                        <i class="bi bi-x-circle"></i>
+                        <span>Kapat</span>
+                    </button>
+                    <button type="button" class="btn-receipt-print w-50 justify-content-center py-2" onclick="window.print()">
+                        <i class="bi bi-printer-fill"></i>
+                        <span>Fişi Yazdır</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. ÇOK KANALLI SATIŞ FİŞİ İADE & BAKİYE GERİ ÖDEME MODALI -->
+<div class="modal fade" id="saleRefundModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content dark-panel-card border-danger">
+            <div class="modal-header border-secondary border-opacity-25 pb-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-danger p-2 fs-6"><i class="bi bi-arrow-counterclockwise"></i></span>
+                    <div>
+                        <h6 class="modal-title fw-bold text-white mb-0">Fiş İade & Bakiye Geri Ödeme Onayı</h6>
+                        <small class="text-secondary" style="font-size: 0.74rem;">Ödeme şekline göre POS kart iadesi, yemek kartı, nakit kasa veya cari borç düşümünü tamamlayın</small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn ms-auto flex-shrink-0" data-bs-dismiss="modal" title="Kapat (ESC)">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <div class="modal-body p-3">
+                <!-- İade Nedeni Seçimi -->
+                <div class="pos-refund-search-panel mb-3">
+                    <label class="form-label small text-secondary fw-bold mb-1">
+                        <i class="bi bi-chat-square-text text-info me-1"></i>İade / İptal Nedeni
+                    </label>
+                    <div class="pos-refund-input-wrap">
+                        <i class="bi bi-chat-square-text input-icon" style="color: #38bdf8;"></i>
+                        <input type="text" id="pageRefundReasonInput" class="form-control pos-refund-input"
+                               placeholder="İade nedeni giriniz..." value="Müşteri İadesi" />
+                    </div>
+                    <div class="pos-refund-reason-chips">
+                        <span class="small text-secondary fw-semibold me-1" style="font-size: 0.71rem;"><i class="bi bi-lightning-charge-fill text-warning me-1"></i>Hızlı Neden:</span>
+                        <button type="button" class="pos-refund-reason-chip active" onclick="setPageQuickRefundReason('Müşteri İadesi', this)">
+                            <i class="bi bi-person-return-left"></i>Müşteri İadesi
+                        </button>
+                        <button type="button" class="pos-refund-reason-chip" onclick="setPageQuickRefundReason('Hatalı POS / Kart Çekimi', this)">
+                            <i class="bi bi-credit-card-2-back"></i>Hatalı POS / Kart Çekimi
+                        </button>
+                        <button type="button" class="pos-refund-reason-chip" onclick="setPageQuickRefundReason('Kusurlu / Hasarlı Ürün', this)">
+                            <i class="bi bi-exclamation-diamond"></i>Kusurlu / Hasarlı Ürün
+                        </button>
+                        <button type="button" class="pos-refund-reason-chip" onclick="setPageQuickRefundReason('Fiyat / Barkod Uyuşmazlığı', this)">
+                            <i class="bi bi-tag"></i>Fiyat / Barkod Uyuşmazlığı
+                        </button>
+                        <button type="button" class="pos-refund-reason-chip" onclick="setPageQuickRefundReason('Ödeme Şekli Değişikliği', this)">
+                            <i class="bi bi-arrow-repeat"></i>Ödeme Şekli Değişikliği
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Dinamik Fiş İade Yürütme Alanı -->
+                <div id="pageRefundExecutionContainer" class="pos-refund-exec-panel mb-0">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bildirim Toast -->
+<div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 2050;">
+    <div id="salesPageToast" class="toast align-items-center text-bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body fw-semibold" id="salesPageToastMsg">İşlem başarılı.</div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const PAGE_SALES = @Html.Raw(salesPageJson);
+        let activePageRefundReceipt = null;
+        let activePageRefundSteps = [];
+        let isPageRefundRunning = false;
+
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof TomSelect !== 'undefined') {
+                const pmSelect = document.getElementById('paymentMethodTomSelect');
+                if (pmSelect) {
+                    new TomSelect(pmSelect, {
+                        dropdownParent: 'body',
+                        create: false,
+                        maxItems: 1,
+                        allowEmptyOption: true,
+                        placeholder: 'Tüm Ödeme Şekilleri'
+                    });
+                }
+
+                const stSelect = document.getElementById('saleStatusTomSelect');
+                if (stSelect) {
+                    new TomSelect(stSelect, {
+                        dropdownParent: 'body',
+                        create: false,
+                        maxItems: 1,
+                        allowEmptyOption: true,
+                        placeholder: 'Tüm Durumlar'
+                    });
+                }
+            }
+
+            // Tarih Aralığı Kontrolleri (Başlangıç <= Bitiş)
+            const startDateInput = document.getElementById('salesStartDateInput');
+            const endDateInput = document.getElementById('salesEndDateInput');
+            const salesFilterForm = document.getElementById('salesFilterForm');
+
+            function syncDateConstraints() {
+                if (!startDateInput || !endDateInput) return;
+
+                // Başlangıç tarihi varsa, bitiş tarihi başlangıçtan önce seçilemesin
+                if (startDateInput.value) {
+                    endDateInput.min = startDateInput.value;
+                } else {
+                    endDateInput.removeAttribute('min');
+                }
+
+                // Bitiş tarihi varsa, başlangıç tarihi bitişten sonra seçilemesin
+                if (endDateInput.value) {
+                    startDateInput.max = endDateInput.value;
+                } else {
+                    startDateInput.removeAttribute('max');
+                }
+            }
+
+            syncDateConstraints();
+
+            if (startDateInput && endDateInput) {
+                startDateInput.addEventListener('change', function () {
+                    if (this.value && endDateInput.value && this.value > endDateInput.value) {
+                        showSalesToast('Başlangıç tarihi, bitiş tarihinden sonra olamaz!', 'danger');
+                        this.value = '';
+                    }
+                    syncDateConstraints();
+                });
+
+                endDateInput.addEventListener('change', function () {
+                    if (this.value && startDateInput.value && this.value < startDateInput.value) {
+                        showSalesToast('Bitiş tarihi, başlangıç tarihinden önce olamaz!', 'danger');
+                        this.value = '';
+                    }
+                    syncDateConstraints();
+                });
+            }
+
+            if (salesFilterForm) {
+                salesFilterForm.addEventListener('submit', function (e) {
+                    if (startDateInput && endDateInput && startDateInput.value && endDateInput.value) {
+                        if (startDateInput.value > endDateInput.value) {
+                            e.preventDefault();
+                            showSalesToast('Hata: Başlangıç tarihi, bitiş tarihinden sonra olamaz!', 'danger');
+                            return false;
+                        }
+                    }
+                });
+            }
+        });
+
+        function formatMoney(val) {
+            const num = Number(val) || 0;
+            return num.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function showSalesToast(msg, type = 'success') {
+            const toastEl = document.getElementById('salesPageToast');
+            const msgEl = document.getElementById('salesPageToastMsg');
+            if (!toastEl || !msgEl) return;
+            toastEl.className = `toast align-items-center text-bg-${type} border-0`;
+            msgEl.innerHTML = msg;
+            bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 3400 }).show();
+        }
+
+        function getPaymentMethodBadgeHtml(rcp) {
+            const pm = Number(rcp.paymentMethod);
+            if (pm === 1) return '<span class="pos-pay-method-pill pay-cash"><i class="bi bi-cash-stack"></i>Nakit</span>';
+            if (pm === 2) return '<span class="pos-pay-method-pill pay-card"><i class="bi bi-credit-card-2-front-fill"></i>Kredi Kartı</span>';
+            if (pm === 4) return '<span class="pos-pay-method-pill pay-meal"><i class="bi bi-cup-hot-fill"></i>Yemek Kartı</span>';
+            if (pm === 5) return `<span class="pos-pay-method-pill pay-credit"><i class="bi bi-person-vcard-fill"></i>Cari${rcp.customerName ? ' (' + escapeHtml(rcp.customerName) + ')' : ''}</span>`;
+            if (pm === 3) {
+                const count = Array.isArray(rcp.splitDetails) && rcp.splitDetails.length > 0 ? rcp.splitDetails.length : 2;
+                return `<span class="pos-pay-method-pill pay-split"><i class="bi bi-diagram-3-fill"></i>Parçalı (${count} Kanal)</span>`;
+            }
+            return '<span class="badge bg-secondary">Diğer</span>';
+        }
+
+        // 1. 80mm Termal Fiş Detay Modalı
+        function openSaleReceiptDetailModal(saleId) {
+            const rcp = PAGE_SALES.find(r => r.saleId === saleId);
+            if (!rcp) return;
+
+            document.getElementById('dtlReceiptDate').textContent = 'TARİH: ' + (rcp.saleDate || '');
+            document.getElementById('dtlReceiptNo').textContent = 'FİŞ NO: ' + (rcp.receiptNo || '');
+            document.getElementById('dtlCashier').textContent = 'KASİYER: ' + (rcp.cashier || 'Kasiyer');
+
+            const cancelBanner = document.getElementById('dtlCancelledBanner');
+            const cancelReason = document.getElementById('dtlCancelledReason');
+            if (rcp.isCancelled) {
+                cancelBanner.classList.remove('d-none');
+                cancelReason.textContent = (rcp.cancelledAt ? rcp.cancelledAt + ' • ' : '') + (rcp.cancelReason || 'İade Edildi');
+            } else {
+                cancelBanner.classList.add('d-none');
+            }
+
+            const custBanner = document.getElementById('dtlCustomerBanner');
+            const custName = document.getElementById('dtlCustomerName');
+            if (rcp.customerName) {
+                custBanner.classList.remove('d-none');
+                custName.textContent = 'Müşteri: ' + rcp.customerName + (rcp.customerPhone ? ' (' + rcp.customerPhone + ')' : '');
+            } else {
+                custBanner.classList.add('d-none');
+            }
+
+            const tbody = document.getElementById('dtlItemsBody');
+            tbody.innerHTML = (rcp.items || []).map(it => {
+                const line = it.lineTotal !== undefined ? it.lineTotal : (it.unitPrice * it.quantity);
+                return `
+                    <tr>
+                        <td>${escapeHtml(it.productName)}</td>
+                        <td class="text-center">${it.quantity} x ${formatMoney(it.unitPrice)}</td>
+                        <td class="text-end fw-bold">${formatMoney(line)}</td>
+                    </tr>`;
+            }).join('');
+
+            document.getElementById('dtlSubTotal').textContent = formatMoney(rcp.subTotal) + ' ₺';
+            const discRow = document.getElementById('dtlDiscountRow');
+            if ((rcp.discountAmount || 0) > 0) {
+                discRow.classList.remove('d-none');
+                document.getElementById('dtlDiscount').textContent = '-' + formatMoney(rcp.discountAmount) + ' ₺';
+            } else {
+                discRow.classList.add('d-none');
+            }
+            document.getElementById('dtlGrandTotal').textContent = formatMoney(rcp.totalAmount) + ' ₺';
+
+            const pmNames = { 1: 'NAKİT', 2: 'KREDİ KARTI (POS)', 3: 'PARÇALI ÖDEME', 4: 'YEMEK KARTI (POS)', 5: 'CARİ / AÇIK HESAP' };
+            document.getElementById('dtlPaymentMethod').textContent = pmNames[rcp.paymentMethod] || 'NAKİT';
+
+            const splitBox = document.getElementById('dtlSplitBreakdown');
+            if (rcp.paymentMethod === 3 && Array.isArray(rcp.splitDetails) && rcp.splitDetails.length > 0) {
+                splitBox.classList.remove('d-none');
+                splitBox.innerHTML = rcp.splitDetails.map(sp => `
+                    <div class="d-flex justify-content-between">
+                        <span>• ${escapeHtml(sp.title)}:</span>
+                        <strong>${formatMoney(sp.amount)} ₺</strong>
+                    </div>`).join('');
+            } else {
+                splitBox.classList.add('d-none');
+                splitBox.innerHTML = '';
+            }
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('saleReceiptDetailModal')).show();
+        }
+
+        // 2. İade Modalı & Adım Oluşturma
+        function setPageQuickRefundReason(reasonText, chipBtn) {
+            const input = document.getElementById('pageRefundReasonInput');
+            if (input) input.value = reasonText;
+            document.querySelectorAll('#saleRefundModal .pos-refund-reason-chip').forEach(b => b.classList.remove('active'));
+            if (chipBtn) chipBtn.classList.add('active');
+        }
+
+        function buildPageRefundSteps(rcp) {
+            const pm = Number(rcp.paymentMethod);
+            const total = Number(rcp.totalAmount) || 0;
+            const steps = [];
+
+            if (pm === 3) {
+                if (Array.isArray(rcp.splitDetails) && rcp.splitDetails.length > 0) {
+                    rcp.splitDetails.forEach((sp, i) => {
+                        const t = (sp.type || 'cash').toLowerCase();
+                        steps.push({
+                            index: i,
+                            type: t,
+                            title: sp.title || (t === 'card' ? 'Kredi Kartı' : t === 'meal' ? 'Yemek Kartı' : t === 'credit' ? 'Cari Hesap' : 'Nakit'),
+                            amount: Number(sp.amount) || 0,
+                            note: t === 'card'
+                                ? 'Banka POS cihazına ters işlem (kart iadesi)'
+                                : t === 'meal'
+                                    ? 'Yemek kartı POS terminaline bakiye iadesi'
+                                    : t === 'credit'
+                                        ? `${rcp.customerName || 'Cari müşteri'} borç bakiyesinden düşüm`
+                                        : 'Kasadan nakit geri ödeme',
+                            originalRef: sp.approvalCode || (t === 'card' || t === 'meal' ? 'POS-ONAY' : ''),
+                            status: 'pending',
+                            refundRef: null
+                        });
+                    });
+                } else {
+                    const cardAmt = Number(rcp.cardPaid) || 0;
+                    const cashAmt = Number(rcp.cashPaid) || 0;
+                    if (cardAmt > 0) {
+                        steps.push({
+                            index: steps.length,
+                            type: 'card',
+                            title: 'Kredi Kartı (POS Payı)',
+                            amount: cardAmt,
+                            note: 'Banka POS cihazına kart iadesi',
+                            originalRef: 'POS-KART',
+                            status: 'pending',
+                            refundRef: null
+                        });
+                    }
+                    if (cashAmt > 0) {
+                        steps.push({
+                            index: steps.length,
+                            type: 'cash',
+                            title: 'Nakit (Kasa Payı)',
+                            amount: cashAmt,
+                            note: 'Kasadan nakit geri ödeme',
+                            originalRef: 'KASA-NAKİT',
+                            status: 'pending',
+                            refundRef: null
+                        });
+                    }
+                }
+            } else if (pm === 2) {
+                steps.push({
+                    index: 0,
+                    type: 'card',
+                    title: 'Kredi Kartı (Banka POS İadesi)',
+                    amount: total,
+                    note: 'Banka POS / ÖKC cihazına ters işlem (karta bakiye iadesi)',
+                    originalRef: 'OKC-' + (100000 + ((rcp.saleId || 1) * 7919) % 899999),
+                    status: 'pending',
+                    refundRef: null
+                });
+            } else if (pm === 4) {
+                steps.push({
+                    index: 0,
+                    type: 'meal',
+                    title: 'Yemek Kartı POS (Multinet / Sodexo / Ticket / Setcard)',
+                    amount: total,
+                    note: 'Yemek kartı POS terminaline bakiye iadesi',
+                    originalRef: 'YMK-' + (100000 + ((rcp.saleId || 1) * 6151) % 899999),
+                    status: 'pending',
+                    refundRef: null
+                });
+            } else if (pm === 5) {
+                steps.push({
+                    index: 0,
+                    type: 'credit',
+                    title: `Cari Hesap Borç Düşümü (${rcp.customerName || 'Kayıtlı Cari'})`,
+                    amount: total,
+                    note: 'İade tutarı müşterinin güncel veresiye borç bakiyesinden otomatik düşülür',
+                    originalRef: 'CARİ-BORÇ',
+                    status: 'pending',
+                    refundRef: null
+                });
+            } else {
+                steps.push({
+                    index: 0,
+                    type: 'cash',
+                    title: 'Nakit Kasa İadesi',
+                    amount: total,
+                    note: 'Kasa çekmecesinden müşteriye nakit bakiye iadesi',
+                    originalRef: 'KASA-NAKİT',
+                    status: 'pending',
+                    refundRef: null
+                });
+            }
+
+            return steps;
+        }
+
+        function openSaleRefundModal(saleId) {
+            const rcp = PAGE_SALES.find(r => r.saleId === saleId);
+            if (!rcp) return;
+
+            if (rcp.isCancelled) {
+                showSalesToast(`<strong>${escapeHtml(rcp.receiptNo)}</strong> numaralı fiş zaten iade edilmiş!`, 'warning');
+                return;
+            }
+
+            activePageRefundReceipt = rcp;
+            activePageRefundSteps = buildPageRefundSteps(rcp);
+            isPageRefundRunning = false;
+
+            renderPageRefundExecution();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('saleRefundModal')).show();
+        }
+
+        function renderPageRefundExecution() {
+            const container = document.getElementById('pageRefundExecutionContainer');
+            if (!container || !activePageRefundReceipt) return;
+
+            const rcp = activePageRefundReceipt;
+            const totalAmount = Number(rcp.totalAmount) || 0;
+            const totalSteps = activePageRefundSteps.length;
+            const approvedSteps = activePageRefundSteps.filter(s => s.status === 'approved').length;
+            const allApproved = totalSteps > 0 && approvedSteps === totalSteps;
+
+            const itemsPillsHtml = (rcp.items || []).map(it => `
+                <span class="pos-refund-item-pill">
+                    <i class="bi bi-box-seam text-info"></i>
+                    <span>${escapeHtml(it.productName)}</span>
+                    <strong class="text-emerald">+${it.quantity}</strong>
+                    <span class="text-secondary">(${formatMoney(it.lineTotal !== undefined ? it.lineTotal : it.unitPrice * it.quantity)} ₺)</span>
+                </span>
+            `).join('');
+
+            const stepsHtml = activePageRefundSteps.map((step, idx) => {
+                const isApproved = step.status === 'approved';
+                const isProcessing = step.status === 'processing';
+                const stepBadge = totalSteps > 1
+                    ? `<span class="split-step-badge">ADIM ${idx + 1}/${totalSteps}</span>`
+                    : `<span class="split-step-badge">İADE KANALI</span>`;
+
+                let typeIcon = 'bi-cash-stack text-emerald';
+                if (step.type === 'card') typeIcon = 'bi-credit-card-2-front-fill text-info';
+                else if (step.type === 'meal') typeIcon = 'bi-cup-hot-fill text-warning';
+                else if (step.type === 'credit') typeIcon = 'bi-person-vcard-fill text-purple';
+
+                let statusBadgeHtml = '';
+                if (isApproved) {
+                    const approvedLabel = step.type === 'card'
+                        ? 'POS Kart İadesi Yapıldı'
+                        : step.type === 'meal'
+                            ? 'Yemek POS İade Edildi'
+                            : step.type === 'credit'
+                                ? 'Cari Borçtan Düşüldü'
+                                : 'Nakit İade Verildi';
+                    statusBadgeHtml = `
+                        <span class="split-approved-pill">
+                            <i class="bi bi-shield-fill-check"></i>
+                            <span>${approvedLabel}</span>
+                        </span>`;
+                } else if (isProcessing) {
+                    statusBadgeHtml = `
+                        <span class="badge bg-warning bg-opacity-20 text-warning border border-warning border-opacity-40">
+                            <span class="spinner-border spinner-border-sm me-1" style="width:0.7rem;height:0.7rem;border-width:2px;"></span>
+                            <span>İşleniyor...</span>
+                        </span>`;
+                }
+
+                return `
+                    <div class="pos-refund-step-row type-${step.type} ${isApproved ? 'is-approved' : ''} ${isProcessing ? 'is-processing' : ''}">
+                        <div class="d-flex flex-column gap-1">
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                ${stepBadge}
+                                <i class="bi ${typeIcon}"></i>
+                                <strong class="text-white" style="font-size: 0.88rem;">${escapeHtml(step.title)}</strong>
+                                ${step.originalRef ? `<span class="badge bg-dark border border-secondary border-opacity-50 text-secondary" style="font-size: 0.67rem;">Satış Ref: ${escapeHtml(step.originalRef)}</span>` : ''}
+                                ${step.refundRef ? `<span class="badge bg-dark border border-success border-opacity-50 text-emerald" style="font-size: 0.68rem;">İade Ref: ${escapeHtml(step.refundRef)}</span>` : ''}
+                            </div>
+                            <small class="text-secondary" style="font-size: 0.73rem;">${escapeHtml(step.note || '')}</small>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-3 ms-auto">
+                            ${statusBadgeHtml}
+                            <div class="text-end">
+                                <span class="d-block text-secondary" style="font-size: 0.65rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.03em;">İade Tutarı</span>
+                                <strong class="fs-5 ${isApproved ? 'text-emerald' : 'text-warning'} font-monospace">${formatMoney(step.amount)} ₺</strong>
+                            </div>
+                        </div>
+                    </div>`;
+            }).join('');
+
+            let masterBtnLabel = '';
+            if (allApproved) {
+                masterBtnLabel = `<i class="bi bi-check2-all fs-5"></i><span>Tüm Bakiye İadeleri Onaylandı – Fişi İptal Et & Stokları Yükle</span>`;
+            } else if (totalSteps > 1) {
+                masterBtnLabel = `<i class="bi bi-lightning-charge-fill"></i><span>Tüm İade Adımlarını (${totalSteps} Kanal) Sırayla Tamamla ve Fişi İptal Et</span>`;
+            } else {
+                const singleType = activePageRefundSteps[0]?.type || 'cash';
+                if (singleType === 'card') {
+                    masterBtnLabel = `<i class="bi bi-broadcast"></i><span>POS Cihazına Kart İadesi Gönder (${formatMoney(totalAmount)} ₺) & Fişi İptal Et</span>`;
+                } else if (singleType === 'meal') {
+                    masterBtnLabel = `<i class="bi bi-cup-hot-fill"></i><span>Yemek Kartı POS'a İade Gönder (${formatMoney(totalAmount)} ₺) & Fişi İptal Et</span>`;
+                } else if (singleType === 'credit') {
+                    masterBtnLabel = `<i class="bi bi-person-dash-fill"></i><span>Cari Borç Bakiyesinden Düş (${formatMoney(totalAmount)} ₺) & Fişi İptal Et</span>`;
+                } else {
+                    masterBtnLabel = `<i class="bi bi-cash-coin"></i><span>Nakit İade Ver (${formatMoney(totalAmount)} ₺) & Fişi İptal Et</span>`;
+                }
+            }
+
+            container.innerHTML = `
+                <div class="pos-refund-exec-header">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="badge bg-danger px-2 py-1 font-monospace fs-6">${escapeHtml(rcp.receiptNo)}</span>
+                        ${getPaymentMethodBadgeHtml(rcp)}
+                        <span class="text-secondary small"><i class="bi bi-calendar3 me-1"></i>${escapeHtml(rcp.saleDate || '')}</span>
+                        <span class="text-secondary small"><i class="bi bi-person-badge me-1"></i>${escapeHtml(rcp.cashier || 'Kasiyer')}</span>
+                    </div>
+                    <div class="text-end ms-auto">
+                        <span class="d-block text-secondary" style="font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;">Toplam İade Edilecek</span>
+                        <strong class="text-warning fs-5 font-monospace">${formatMoney(totalAmount)} ₺</strong>
+                    </div>
+                </div>
+
+                <div class="pos-refund-items-strip">
+                    <span class="badge bg-emerald bg-opacity-20 text-emerald border border-success border-opacity-40" style="font-size: 0.7rem;">
+                        <i class="bi bi-arrow-up-circle-fill me-1"></i>Stoklara Geri Yüklenecek Ürünler:
+                    </span>
+                    ${itemsPillsHtml}
+                </div>
+
+                <div id="pageRefundEcrBar" class="pos-ecr-terminal-bar ${allApproved ? 'ecr-success' : ''} mb-3">
+                    <div class="pos-ecr-icon-box" style="${allApproved ? 'color:#34d399;border-color:rgba(52,211,153,0.45);background:rgba(16,185,129,0.16);' : ''}">
+                        <i class="bi ${allApproved ? 'bi-patch-check-fill' : 'bi-arrow-left-right'}"></i>
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <strong id="pageRefundTerminalTitle" class="text-white" style="font-size: 0.84rem;">
+                                ${allApproved ? '✓ TÜM BAKİYE / POS İADE ADIMLARI ONAYLANDI' : 'POS & KASA BAKİYE İADE TERMİNALİ HAZIR'}
+                            </strong>
+                            <span id="pageRefundTerminalBadge" class="pos-terminal-badge ${allApproved ? 'badge-approved' : 'badge-pending'}">
+                                <i class="bi ${allApproved ? 'bi-check-circle-fill' : 'bi-hourglass-split'} me-1"></i>${allApproved ? 'İADE ONAYLANDI' : 'İŞLEM BEKLİYOR'}
+                            </span>
+                        </div>
+                        <div id="pageRefundTerminalSub" class="text-secondary" style="font-size: 0.75rem;">
+                            ${allApproved
+                                ? 'Bakiye geri ödemeleri tamamlandı. Fiş iptal ediliyor...'
+                                : 'Ödeme kanalına ait bakiye iadesini başlatmak için aşağıdaki butona tıklayın.'}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-column gap-2 mb-3">
+                    ${stepsHtml}
+                </div>
+
+                <div class="d-flex align-items-center justify-content-between gap-2 pt-2 border-top border-secondary border-opacity-25">
+                    <button type="button" id="btnPageExecuteRefund"
+                            class="pos-refund-master-btn w-100 ${allApproved ? 'is-ready-emerald' : ''}"
+                            onclick="executePageMasterRefund()">
+                        ${masterBtnLabel}
+                    </button>
+                </div>
+            `;
+        }
+
+        async function executePageMasterRefund() {
+            if (!activePageRefundReceipt || isPageRefundRunning) return;
+            isPageRefundRunning = true;
+
+            const masterBtn = document.getElementById('btnPageExecuteRefund');
+            if (masterBtn) masterBtn.disabled = true;
+
+            for (let idx = 0; idx < activePageRefundSteps.length; idx++) {
+                const step = activePageRefundSteps[idx];
+                if (step.status === 'approved') continue;
+
+                step.status = 'processing';
+                renderPageRefundExecution();
+
+                const bar = document.getElementById('pageRefundEcrBar');
+                const badge = document.getElementById('pageRefundTerminalBadge');
+                if (bar) bar.className = 'pos-ecr-terminal-bar ecr-busy mb-3';
+                if (badge) {
+                    badge.className = 'pos-terminal-badge badge-busy';
+                    badge.innerHTML = '<span class="spinner-border spinner-border-sm me-1" style="width:0.72rem;height:0.72rem;border-width:2px;"></span>POS / İADE İŞLENİYOR...';
+                }
+
+                await new Promise(r => setTimeout(r, step.type === 'card' || step.type === 'meal' ? 850 : 400));
+                step.refundRef = step.type === 'card'
+                    ? 'IADE-' + Math.floor(100000 + Math.random() * 900000)
+                    : step.type === 'meal'
+                        ? 'YMK-IADE-' + Math.floor(1000 + Math.random() * 9000)
+                        : step.type === 'credit'
+                            ? 'CARI-IADE-OK'
+                            : 'NAKIT-IADE-OK';
+                step.status = 'approved';
+                renderPageRefundExecution();
+            }
+
+            const rcp = activePageRefundReceipt;
+            const reason = (document.getElementById('pageRefundReasonInput')?.value || 'Müşteri İadesi').trim();
+            const refundDetailsSummary = activePageRefundSteps
+                .map(s => `${s.title}: ${formatMoney(s.amount)} ₺ (${s.refundRef || 'OK'})`)
+                .join(', ');
+
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+            const btn = document.getElementById('btnPageExecuteRefund');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Fiş İptal Ediliyor & Stoklar Güncelleniyor...';
+            }
+
+            try {
+                const res = await fetch('/Pos/RefundReceipt', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': token
+                    },
+                    body: JSON.stringify({
+                        saleId: rcp.saleId,
+                        receiptNo: rcp.receiptNo,
+                        reason: reason,
+                        refundDetails: refundDetailsSummary
+                    })
+                });
+
+                const data = await res.json();
+                if (!data.success) {
+                    showSalesToast(data.message || 'İade işlemi başarısız!', 'danger');
+                    isPageRefundRunning = false;
+                    if (btn) btn.disabled = false;
+                    return;
+                }
+
+                bootstrap.Modal.getInstance(document.getElementById('saleRefundModal'))?.hide();
+                showSalesToast(data.message, 'success');
+
+                setTimeout(() => {
+                    window.location.reload();
+                }, 900);
+            } catch (e) {
+                showSalesToast('İade sırasında sunucu hatası oluştu.', 'danger');
+                isPageRefundRunning = false;
+                if (btn) btn.disabled = false;
+            }
+        }
+    </script>
+}
+

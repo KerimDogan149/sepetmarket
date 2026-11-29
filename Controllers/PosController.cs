@@ -47,7 +47,7 @@ public class PosController : Controller
             .Include(s => s.AppUser)
             .Include(s => s.Customer)
             .OrderByDescending(s => s.SaleDate)
-            .Take(15)
+            .Take(10)
             .ToListAsync();
 
         var vm = new PosIndexViewModel
@@ -70,10 +70,20 @@ public class PosController : Controller
     {
         if (string.IsNullOrWhiteSpace(query))
         {
-            return Json(new { success = false, message = "Lütfen barkod veya ürün adı giriniz." });
+            return Json(new { success = false, message = "Lütfen barkod okutunuz." });
         }
 
         query = query.Trim();
+
+        if (!query.All(char.IsDigit))
+        {
+            return Json(new
+            {
+                success = false,
+                exactMatch = false,
+                message = "Barkod yalnızca sayılardan (rakamlardan) oluşmalıdır!"
+            });
+        }
 
         // 1. Terazi / Tartılı Ürün Barkodu Kontrolü (Örn: 270000100750X -> 27 + 5 hane Ürün ID/Kodu + 5 hane Gramaj + 1 Check)
         if (query.Length == 13 && (query.StartsWith("27") || query.StartsWith("28")) && query.All(char.IsDigit))
@@ -106,7 +116,7 @@ public class PosController : Controller
             }
         }
 
-        // 2. Tam Barkod Eşleşmesi
+        // 2. Tam Barkod Eşleşmesi (Index Seek - O(1))
         var exactProduct = await _context.Products
             .AsNoTracking()
             .Include(p => p.Category)
@@ -123,41 +133,92 @@ public class PosController : Controller
             });
         }
 
-        // 3. İsim veya Barkod İçinde Arama
-        var matches = await _context.Products
-            .AsNoTracking()
-            .Include(p => p.Category)
-            .Where(p => p.Name.Contains(query) || p.Barcode.Contains(query))
-            .OrderByDescending(p => p.IsActive)
-            .ThenBy(p => p.Name)
-            .Take(20)
-            .ToListAsync();
+        return Json(new
+        {
+            success = false,
+            exactMatch = false,
+            message = $"'{query}' barkoduna sahip ürün bulunamadı!"
+        });
+    }
 
-        if (matches.Count == 1)
+    /// <summary>
+    /// Sepet İndirimi Doğrulama [F6] - Sepet boş ise veya tutar geçersizse uyarı döner
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public IActionResult ValidateDiscount([FromBody] PosDiscountValidationRequest request)
+    {
+        if (request == null || request.Items == null || !request.Items.Any())
         {
             return Json(new
             {
-                success = true,
-                exactMatch = true,
-                isScaleBarcode = false,
-                product = MapProductDto(matches[0])
+                success = false,
+                message = "Sepet boş! İndirim yapabilmek için önce sepete ürün eklemelisiniz."
             });
         }
 
-        if (matches.Count > 1)
+        decimal subTotal = request.Items.Sum(i =>
+        {
+            var qty = i.Quantity > 0 ? i.Quantity : 1;
+            var price = i.UnitPrice > 0 ? i.UnitPrice : 0m;
+            return Math.Round(qty * price, 2);
+        });
+
+        if (subTotal <= 0)
         {
             return Json(new
             {
+                success = false,
+                message = "Sepet tutarı 0 ₺ olduğu için indirim uygulanamaz."
+            });
+        }
+
+        if (request.DiscountPercent.HasValue)
+        {
+            var pct = request.DiscountPercent.Value;
+            if (pct <= 0 || pct > 100)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = "İndirim yüzdesi 1 ile 100 arasında olmalıdır."
+                });
+            }
+            decimal calculatedDiscount = Math.Round(subTotal * (pct / 100m), 2);
+            return Json(new
+            {
                 success = true,
-                exactMatch = false,
-                products = matches.Select(MapProductDto).ToList()
+                message = $"Sepete %{pct:N0} ({calculatedDiscount:N2} ₺) indirim uygulanabilir.",
+                subTotal = subTotal,
+                discount = calculatedDiscount
+            });
+        }
+
+        if (request.DiscountAmount.HasValue)
+        {
+            var amt = Math.Round(request.DiscountAmount.Value, 2);
+            if (amt > subTotal)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = $"İndirim tutarı ({amt:N2} ₺) sepet tutarından ({subTotal:N2} ₺) büyük olamaz!"
+                });
+            }
+            return Json(new
+            {
+                success = true,
+                message = amt > 0 ? $"Sepete {amt:N2} ₺ indirim uygulanabilir." : "İndirim sıfırlanabilir.",
+                subTotal = subTotal,
+                discount = amt
             });
         }
 
         return Json(new
         {
-            success = false,
-            message = $"'{query}' barkoduna veya adına sahip ürün bulunamadı!"
+            success = true,
+            message = "Sepet doğrulaması başarılı.",
+            subTotal = subTotal
         });
     }
 
@@ -170,6 +231,10 @@ public class PosController : Controller
     {
         if (request == null || request.Items == null || !request.Items.Any())
         {
+            if (request != null && request.DiscountAmount > 0)
+            {
+                return Json(new { success = false, message = "Sepet boş! İndirim yapabilmek için önce sepete ürün eklemelisiniz." });
+            }
             return Json(new { success = false, message = "Sepet boş! Satış yapmak için önce ürün ekleyiniz." });
         }
 
@@ -227,9 +292,10 @@ public class PosController : Controller
 
             foreach (var itemDto in request.Items)
             {
-                if (itemDto.Quantity <= 0)
+                decimal requestedQty = Math.Round(itemDto.Quantity, 3);
+                if (requestedQty <= 0)
                 {
-                    return Json(new { success = false, message = $"'{itemDto.ProductName}' için miktar en az 1 olmalıdır." });
+                    return Json(new { success = false, message = $"'{itemDto.ProductName}' için miktar 0'dan büyük olmalıdır." });
                 }
 
                 if (itemDto.IsMisc || itemDto.ProductId <= 0)
@@ -240,7 +306,7 @@ public class PosController : Controller
                         return Json(new { success = false, message = "Muhtelif ürün fiyatı 0'dan büyük olmalıdır." });
                     }
 
-                    var lineTotal = Math.Round(unitPrice * itemDto.Quantity, 2);
+                    var lineTotal = Math.Round(unitPrice * requestedQty, 2);
                     subTotal += lineTotal;
 
                     saleItems.Add(new SaleItem
@@ -248,7 +314,7 @@ public class PosController : Controller
                         ProductId = miscSystemProduct!.Id,
                         Barcode = string.IsNullOrWhiteSpace(itemDto.Barcode) ? "MUHTELIF" : itemDto.Barcode,
                         ProductName = string.IsNullOrWhiteSpace(itemDto.ProductName) ? "Muhtelif Ürün" : itemDto.ProductName.Trim(),
-                        Quantity = itemDto.Quantity,
+                        Quantity = requestedQty,
                         UnitCost = Math.Round(unitPrice * 0.80m, 2),
                         UnitPrice = unitPrice,
                         TaxRate = itemDto.TaxRate > 0 ? itemDto.TaxRate : 20,
@@ -268,17 +334,17 @@ public class PosController : Controller
                         return Json(new { success = false, message = $"'{product.Name}' ürününün stoğu tükenmiş (0) veya satışa kapalıdır!" });
                     }
 
-                    if (product.StockQuantity < itemDto.Quantity)
+                    if (product.StockQuantity < requestedQty)
                     {
                         return Json(new
                         {
                             success = false,
-                            message = $"'{product.Name}' için yeterli stok yok! Mevcut Stok: {product.StockQuantity} {product.Unit}, İstenen: {itemDto.Quantity} {product.Unit}."
+                            message = $"'{product.Name}' için yeterli stok yok! Mevcut Stok: {product.StockQuantity:0.###} {product.Unit}, İstenen: {requestedQty:0.###} {product.Unit}."
                         });
                     }
 
                     var prevStock = product.StockQuantity;
-                    product.StockQuantity -= itemDto.Quantity;
+                    product.StockQuantity = Math.Round(product.StockQuantity - requestedQty, 3);
                     product.UpdatedAt = now;
 
                     // Kural: Stok 0'a düşerse ürünü otomatik pasife al
@@ -289,17 +355,14 @@ public class PosController : Controller
                         autoPassivatedNames.Add(product.Name);
                     }
 
-                    // Eğer terazi/tartım ile özel hesaplanmış birim fiyat geldiyse onu kullan, yoksa ürün satış fiyatını kullan
                     decimal effectiveUnitPrice = itemDto.UnitPrice > 0 ? Math.Round(itemDto.UnitPrice, 2) : product.SalePrice;
-                    decimal effectiveUnitCost = itemDto.WeightKg.HasValue && itemDto.WeightKg.Value > 0
-                        ? Math.Round(product.PurchasePrice * itemDto.WeightKg.Value, 2)
-                        : product.PurchasePrice;
+                    decimal effectiveUnitCost = product.PurchasePrice;
 
-                    decimal lineTotal = Math.Round(effectiveUnitPrice * itemDto.Quantity, 2);
+                    decimal lineTotal = Math.Round(effectiveUnitPrice * requestedQty, 2);
                     subTotal += lineTotal;
 
                     string snapshotName = itemDto.WeightKg.HasValue && itemDto.WeightKg.Value > 0
-                        ? $"{product.Name} ({itemDto.WeightKg.Value:N3} Kg)"
+                        ? $"{product.Name} ({requestedQty:0.###} {product.Unit})"
                         : product.Name;
 
                     saleItems.Add(new SaleItem
@@ -307,7 +370,7 @@ public class PosController : Controller
                         ProductId = product.Id,
                         Barcode = product.Barcode,
                         ProductName = snapshotName,
-                        Quantity = itemDto.Quantity,
+                        Quantity = requestedQty,
                         UnitCost = effectiveUnitCost,
                         UnitPrice = effectiveUnitPrice,
                         TaxRate = product.TaxRate,
@@ -318,7 +381,7 @@ public class PosController : Controller
                     {
                         ProductId = product.Id,
                         MovementType = StockMovementType.Sale,
-                        Quantity = itemDto.Quantity,
+                        Quantity = requestedQty,
                         PreviousStock = prevStock,
                         NewStock = product.StockQuantity,
                         UnitCost = product.PurchasePrice,
@@ -528,6 +591,7 @@ public class PosController : Controller
                     customerCashGiven = customerCashGiven,
                     changeAmount = changeAmount,
                     isDelivery = request.IsDelivery,
+                    customerId = sale.CustomerId,
                     customerName = creditCustomer != null ? creditCustomer.FullName : request.CustomerName,
                     customerPhone = creditCustomer != null ? creditCustomer.Phone : request.CustomerPhone,
                     deliveryAddress = request.DeliveryAddress,
@@ -536,8 +600,10 @@ public class PosController : Controller
                     isCreditSale = creditCustomer != null,
                     creditPreviousDebt = previousDebt,
                     creditNewDebt = creditCustomer?.CurrentDebt ?? 0m,
+                    isCancelled = false,
                     items = sale.SaleItems.Select(si => new
                     {
+                        productId = si.ProductId,
                         barcode = si.Barcode,
                         productName = si.ProductName,
                         quantity = si.Quantity,
@@ -588,6 +654,8 @@ public class PosController : Controller
             return Json(new { success = false, message = "Belirtilen satış fişi bulunamadı." });
         }
 
+        var jsonOpts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+
         return Json(new
         {
             success = true,
@@ -607,6 +675,7 @@ public class PosController : Controller
                 customerCashGiven = sale.CashPaid,
                 changeAmount = 0m,
                 isCreditSale = sale.Customer != null,
+                customerId = sale.CustomerId,
                 customerName = sale.Customer?.FullName,
                 customerPhone = sale.Customer?.Phone,
                 creditNewDebt = sale.Customer?.CurrentDebt ?? 0m,
@@ -614,7 +683,7 @@ public class PosController : Controller
                 cancelledAt = sale.CancelledAt?.ToString("dd.MM.yyyy HH:mm"),
                 cancelReason = sale.CancelReason,
                 splitDetails = !string.IsNullOrWhiteSpace(sale.SplitDetails)
-                    ? JsonSerializer.Deserialize<List<PosSplitPaymentItemDto>>(sale.SplitDetails)
+                    ? JsonSerializer.Deserialize<List<PosSplitPaymentItemDto>>(sale.SplitDetails, jsonOpts)
                     : null,
                 items = sale.SaleItems.Select(si => new
                 {
@@ -631,7 +700,77 @@ public class PosController : Controller
     }
 
     /// <summary>
-    /// Fiş İptal / İade İşlemi [F5] - Stokları Geri Yükler
+    /// İade [F5] Ekranı İçin Son Kesilen Satış Fişlerini (Varsayılan 10 Adet) Getirir
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetRecentSales(int count = 10)
+    {
+        count = Math.Clamp(count, 1, 50);
+
+        var jsonOpts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        var sales = await _context.Sales
+            .AsNoTracking()
+            .Include(s => s.SaleItems)
+            .Include(s => s.AppUser)
+            .Include(s => s.Customer)
+            .OrderByDescending(s => s.SaleDate)
+            .Take(count)
+            .ToListAsync();
+
+        var result = sales.Select(rs =>
+        {
+            List<PosSplitPaymentItemDto>? parsedSplits = null;
+            if (!string.IsNullOrWhiteSpace(rs.SplitDetails))
+            {
+                try { parsedSplits = JsonSerializer.Deserialize<List<PosSplitPaymentItemDto>>(rs.SplitDetails, jsonOpts); }
+                catch { }
+            }
+
+            return new
+            {
+                saleId = rs.Id,
+                receiptNo = rs.ReceiptNo,
+                saleDate = rs.SaleDate.ToString("dd.MM.yyyy HH:mm"),
+                cashier = rs.AppUser?.FullName ?? rs.AppUser?.UserName ?? "Kasiyer",
+                paymentMethod = (int)rs.PaymentMethod,
+                paymentMethodName = GetPaymentMethodDisplayName(rs.PaymentMethod),
+                subTotal = rs.SubTotal,
+                discountAmount = rs.DiscountAmount,
+                totalAmount = rs.TotalAmount,
+                cashPaid = rs.CashPaid,
+                cardPaid = rs.CardPaid,
+                customerId = rs.CustomerId,
+                customerName = rs.Customer?.FullName ?? "",
+                customerPhone = rs.Customer?.Phone ?? "",
+                isCancelled = rs.IsCancelled,
+                cancelledAt = rs.CancelledAt?.ToString("dd.MM.yyyy HH:mm") ?? "",
+                cancelReason = rs.CancelReason ?? "",
+                splitDetails = parsedSplits?.Select(sp => new
+                {
+                    type = sp.Type,
+                    title = sp.Title,
+                    amount = sp.Amount,
+                    note = sp.Note ?? "",
+                    approvalCode = sp.ApprovalCode ?? ""
+                }).ToList(),
+                items = rs.SaleItems.Select(si => new
+                {
+                    productId = si.ProductId,
+                    barcode = si.Barcode,
+                    productName = si.ProductName,
+                    quantity = si.Quantity,
+                    unitPrice = si.UnitPrice,
+                    taxRate = si.TaxRate,
+                    lineTotal = si.LineTotal
+                }).ToList()
+            };
+        }).ToList();
+
+        return Json(new { success = true, sales = result });
+    }
+
+    /// <summary>
+    /// Fiş İptal / İade İşlemi [F5] - Stokları Geri Yükler ve Bakiye İadelerini İşler
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -650,6 +789,7 @@ public class PosController : Controller
             {
                 sale = await _context.Sales
                     .Include(s => s.SaleItems)
+                    .Include(s => s.Customer)
                     .FirstOrDefaultAsync(s => s.Id == request.SaleId.Value);
             }
             else if (!string.IsNullOrWhiteSpace(request.ReceiptNo))
@@ -657,6 +797,7 @@ public class PosController : Controller
                 var cleanNo = request.ReceiptNo.Trim();
                 sale = await _context.Sales
                     .Include(s => s.SaleItems)
+                    .Include(s => s.Customer)
                     .FirstOrDefaultAsync(s => s.ReceiptNo == cleanNo);
             }
 
@@ -673,20 +814,32 @@ public class PosController : Controller
             var now = DateTime.Now;
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             var reason = string.IsNullOrWhiteSpace(request.Reason) ? "POS Kasa Müşteri İadesi" : request.Reason.Trim();
+            if (!string.IsNullOrWhiteSpace(request.RefundDetails))
+            {
+                reason = $"{reason} [{request.RefundDetails.Trim()}]";
+            }
+            if (reason.Length > 450)
+            {
+                reason = reason.Substring(0, 450);
+            }
 
             sale.IsCancelled = true;
             sale.CancelledAt = now;
             sale.CancelReason = reason;
             sale.UpdatedAt = now;
 
-            // Eğer Cari (Veresiye) satışı iade ediliyorsa müşterinin borç bakiyesinden düş
+            // Eğer Cari (Veresiye) veya Parçalı Cari satışı iade ediliyorsa müşterinin borç bakiyesinden düş
             Customer? refundedCustomer = null;
+            decimal deductedDebt = 0m;
+            var jsonOpts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+
             if (sale.PaymentMethod == PaymentMethod.CreditAccount && sale.CustomerId.HasValue)
             {
                 refundedCustomer = await _context.Customers.FirstOrDefaultAsync(c => c.Id == sale.CustomerId.Value);
                 if (refundedCustomer != null)
                 {
-                    refundedCustomer.CurrentDebt = Math.Max(0m, refundedCustomer.CurrentDebt - sale.TotalAmount);
+                    deductedDebt = sale.TotalAmount;
+                    refundedCustomer.CurrentDebt = Math.Max(0m, refundedCustomer.CurrentDebt - deductedDebt);
                     refundedCustomer.UpdatedAt = now;
                 }
             }
@@ -697,10 +850,15 @@ public class PosController : Controller
                 {
                     try
                     {
-                        var splits = JsonSerializer.Deserialize<List<PosSplitPaymentItemDto>>(sale.SplitDetails);
+                        var splits = JsonSerializer.Deserialize<List<PosSplitPaymentItemDto>>(sale.SplitDetails, jsonOpts);
                         splitCredit = splits?.Where(s => s.Type.Equals("credit", StringComparison.OrdinalIgnoreCase)).Sum(s => s.Amount) ?? 0m;
                     }
                     catch { }
+                }
+
+                if (splitCredit <= 0 && (sale.TotalAmount - sale.CashPaid - sale.CardPaid) > 0)
+                {
+                    splitCredit = Math.Round(sale.TotalAmount - sale.CashPaid - sale.CardPaid, 2);
                 }
 
                 if (splitCredit > 0)
@@ -708,7 +866,8 @@ public class PosController : Controller
                     refundedCustomer = await _context.Customers.FirstOrDefaultAsync(c => c.Id == sale.CustomerId.Value);
                     if (refundedCustomer != null)
                     {
-                        refundedCustomer.CurrentDebt = Math.Max(0m, refundedCustomer.CurrentDebt - splitCredit);
+                        deductedDebt = splitCredit;
+                        refundedCustomer.CurrentDebt = Math.Max(0m, refundedCustomer.CurrentDebt - deductedDebt);
                         refundedCustomer.UpdatedAt = now;
                     }
                 }
@@ -722,7 +881,7 @@ public class PosController : Controller
                 if (product != null && product.Barcode != "9999999999999")
                 {
                     var prevStock = product.StockQuantity;
-                    product.StockQuantity += item.Quantity;
+                    product.StockQuantity = Math.Round(product.StockQuantity + item.Quantity, 3);
                     product.UpdatedAt = now;
 
                     // Eğer ürün 0 stok yüzünden pasife düşmüşse, iade ile stoğu arttığı için tekrar aktif et
@@ -756,25 +915,35 @@ public class PosController : Controller
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
 
+            string refundSummaryMsg = sale.PaymentMethod switch
+            {
+                PaymentMethod.CreditCard => $"'{sale.ReceiptNo}' fişi ({sale.TotalAmount:N2} ₺) POS cihazından Kredi Kartına iade edildi ve stoklar geri yüklendi.",
+                PaymentMethod.MealCard => $"'{sale.ReceiptNo}' fişi ({sale.TotalAmount:N2} ₺) POS cihazından Yemek Kartına iade edildi ve stoklar geri yüklendi.",
+                PaymentMethod.CreditAccount when refundedCustomer != null => $"'{sale.ReceiptNo}' veresiye fişi ({sale.TotalAmount:N2} ₺) iade alındı; '{refundedCustomer.FullName}' borç bakiyesinden {deductedDebt:N2} ₺ düşüldü (Yeni Borç: {refundedCustomer.CurrentDebt:N2} ₺).",
+                PaymentMethod.Split when refundedCustomer != null => $"'{sale.ReceiptNo}' parçalı fişi ({sale.TotalAmount:N2} ₺) tüm ödeme kanallarına iade edildi; '{refundedCustomer.FullName}' borcundan {deductedDebt:N2} ₺ düşüldü ve stoklar geri yüklendi.",
+                PaymentMethod.Split => $"'{sale.ReceiptNo}' parçalı fişi ({sale.TotalAmount:N2} ₺) tüm ödeme kanallarına (POS/Nakit) iade edildi ve stoklar geri yüklendi.",
+                _ => $"'{sale.ReceiptNo}' nakit fişi ({sale.TotalAmount:N2} ₺) kasadan müşteriye iade edildi ve ürün stokları geri yüklendi."
+            };
+
             return Json(new
             {
                 success = true,
-                message = refundedCustomer != null
-                    ? $"'{sale.ReceiptNo}' numaralı veresiye fiş ({sale.TotalAmount:N2} ₺) iade alındı, stoklar ve '{refundedCustomer.FullName}' cari bakiyesi güncellendi."
-                    : $"'{sale.ReceiptNo}' numaralı fiş ({sale.TotalAmount:N2} ₺) başarıyla iade alındı ve ürün stokları geri yüklendi.",
+                message = refundSummaryMsg,
                 receiptNo = sale.ReceiptNo,
                 saleId = sale.Id,
+                cancelledAt = now.ToString("dd.MM.yyyy HH:mm"),
+                cancelReason = reason,
                 updatedStocks = updatedStocks,
                 updatedCustomer = refundedCustomer != null ? new
                 {
                     id = refundedCustomer.Id,
                     fullName = refundedCustomer.FullName,
-                    phone = refundedCustomer.Phone,
-                    address = refundedCustomer.Address,
+                    phone = refundedCustomer.Phone ?? "",
+                    address = refundedCustomer.Address ?? "",
                     currentDebt = refundedCustomer.CurrentDebt,
                     totalPaid = refundedCustomer.TotalPaid,
                     creditLimit = refundedCustomer.CreditLimit,
-                    note = refundedCustomer.Note
+                    note = refundedCustomer.Note ?? ""
                 } : null
             });
         }
@@ -951,6 +1120,7 @@ public class PosController : Controller
         stockQuantity = p.StockQuantity,
         criticalStockLevel = p.CriticalStockLevel,
         unit = p.Unit,
+        isWeighable = p.IsWeighable,
         isActive = p.IsActive,
         isQuickSale = p.IsQuickSale,
         quickSaleOrder = p.QuickSaleOrder

@@ -77,7 +77,8 @@ public class PosBasketItemDto
     public int ProductId { get; set; }
     public string Barcode { get; set; } = string.Empty;
     public string ProductName { get; set; } = string.Empty;
-    public int Quantity { get; set; } = 1;
+    [JsonConverter(typeof(FlexibleDecimalJsonConverter))]
+    public decimal Quantity { get; set; } = 1m;
 
     [JsonConverter(typeof(FlexibleDecimalJsonConverter))]
     public decimal UnitPrice { get; set; }
@@ -94,5 +95,18 @@ public class PosRefundRequest
     public int? SaleId { get; set; }
     public string? ReceiptNo { get; set; }
     public string? Reason { get; set; }
+    public string? RefundDetails { get; set; }
 }
+
+public class PosDiscountValidationRequest
+{
+    public List<PosBasketItemDto> Items { get; set; } = new();
+
+    [JsonConverter(typeof(FlexibleNullableDecimalJsonConverter))]
+    public decimal? DiscountAmount { get; set; }
+
+    [JsonConverter(typeof(FlexibleNullableDecimalJsonConverter))]
+    public decimal? DiscountPercent { get; set; }
+}
+
 

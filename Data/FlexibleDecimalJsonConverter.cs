@@ -15,7 +15,7 @@ public class FlexibleDecimalJsonConverter : JsonConverter<decimal>
     {
         if (reader.TokenType == JsonTokenType.Number)
         {
-            return Math.Round(reader.GetDecimal(), 2);
+            return Math.Round(reader.GetDecimal(), 3);
         }
 
         if (reader.TokenType == JsonTokenType.String)
@@ -51,7 +51,7 @@ public class FlexibleDecimalJsonConverter : JsonConverter<decimal>
 
             if (decimal.TryParse(str, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed))
             {
-                return Math.Round(parsed, 2);
+                return Math.Round(parsed, 3);
             }
         }
 
@@ -60,7 +60,7 @@ public class FlexibleDecimalJsonConverter : JsonConverter<decimal>
 
     public override void Write(Utf8JsonWriter writer, decimal value, JsonSerializerOptions options)
     {
-        writer.WriteNumberValue(Math.Round(value, 2));
+        writer.WriteNumberValue(Math.Round(value, 3));
     }
 }
 
@@ -85,7 +85,7 @@ public class FlexibleNullableDecimalJsonConverter : JsonConverter<decimal?>
     {
         if (value.HasValue)
         {
-            writer.WriteNumberValue(Math.Round(value.Value, 2));
+            writer.WriteNumberValue(Math.Round(value.Value, 3));
         }
         else
         {

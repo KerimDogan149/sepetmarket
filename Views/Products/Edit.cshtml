@@ -99,27 +99,39 @@
 
                         <hr class="my-3 border-secondary border-opacity-25" />
 
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <label asp-for="StockQuantity" class="form-label small fw-semibold text-secondary">Mevcut Stok Miktarı *</label>
-                            <input asp-for="StockQuantity" type="number" min="0" class="form-control" required />
+                            <input asp-for="StockQuantity" value="@Model.StockQuantity.ToString("0.###")" type="text" inputmode="decimal" class="form-control" required />
                             <span asp-validation-for="StockQuantity" class="text-danger small"></span>
                         </div>
 
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <label asp-for="CriticalStockLevel" class="form-label small fw-semibold text-secondary">Kritik Stok Uyarı Sınırı *</label>
-                            <input asp-for="CriticalStockLevel" type="number" min="1" class="form-control" required />
+                            <input asp-for="CriticalStockLevel" value="@Model.CriticalStockLevel.ToString("0.###")" type="text" inputmode="decimal" class="form-control" required />
                             <span asp-validation-for="CriticalStockLevel" class="text-danger small"></span>
                         </div>
 
-                        <div class="col-md-4 d-flex flex-column justify-content-end">
-                            <div class="form-check form-switch mb-2 d-flex align-items-center">
+                        <div class="col-md-6 d-flex flex-column justify-content-center">
+                            <div class="form-check form-switch mb-1 d-flex align-items-center">
                                 <input asp-for="IsActive" class="form-check-input" id="isActiveCheckbox" />
                                 <label asp-for="IsActive" class="form-check-label text-white fw-semibold ms-2">Satışta (Aktif)</label>
                             </div>
-                            <div id="zeroStockWarning" class="alert alert-warning py-1 px-2 small mb-0 d-none" style="font-size: 0.76rem;">
-                                <i class="bi bi-exclamation-triangle-fill me-1"></i>Stoğu 0 olan ürün aktif (satışta) yapılamaz. Lütfen önce geçerli bir stok adedi giriniz.
+                            <div id="zeroStockWarning" class="alert alert-warning py-1 px-2 small mb-0 mt-1 d-none" style="font-size: 0.76rem;">
+                                <i class="bi bi-exclamation-triangle-fill me-1"></i>Stoğu 0 olan ürün aktif (satışta) yapılamaz. Lütfen önce geçerli bir stok miktarı giriniz.
                             </div>
                             <span asp-validation-for="IsActive" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6 d-flex flex-column justify-content-center">
+                            <div class="form-check form-switch mb-1 d-flex align-items-center">
+                                <input asp-for="IsWeighable" class="form-check-input" id="isWeighableCheckbox" />
+                                <label asp-for="IsWeighable" class="form-check-label text-info fw-semibold ms-2">
+                                    <i class="bi bi-speedometer2 me-1"></i>Tartılabilir Ürün (Dijital Terazi)
+                                </label>
+                            </div>
+                            <div class="form-text text-secondary small mt-0" style="font-size: 0.75rem;">
+                                İşaretlenirse POS dijital terazi ekranında listelenir ve gramajla satılır.
+                            </div>
                         </div>
                     </div>
 
@@ -265,26 +277,26 @@
                         }
                     }
 
-                    // Kritik Stok kontrolü (en az 1)
+                    // Kritik Stok kontrolü (0'dan büyük)
                     const critInput = document.querySelector('input[name="CriticalStockLevel"]');
-                    const critVal = parseInt(critInput?.value, 10) || 0;
-                    if (critVal < 1) {
+                    const critVal = parseFlexibleMoney(critInput?.value);
+                    if (critVal <= 0) {
                         e.preventDefault();
                         hasError = true;
                         critInput?.classList.add('is-invalid');
                         const errSpan = document.querySelector('[data-valmsg-for="CriticalStockLevel"]');
-                        if (errSpan) errSpan.textContent = 'Kritik stok sınırı en az 1 olmalıdır.';
+                        if (errSpan) errSpan.textContent = 'Kritik stok sınırı 0\'dan büyük olmalıdır.';
                     }
 
                     // Stok Miktarı kontrolü (en az 0)
                     const stockInput = document.querySelector('input[name="StockQuantity"]');
-                    const stockVal = parseInt(stockInput?.value, 10);
+                    const stockVal = parseFlexibleMoney(stockInput?.value);
                     if (isNaN(stockVal) || stockVal < 0) {
                         e.preventDefault();
                         hasError = true;
                         stockInput?.classList.add('is-invalid');
                         const errSpan = document.querySelector('[data-valmsg-for="StockQuantity"]');
-                        if (errSpan) errSpan.textContent = 'Stok miktarı 0 veya daha büyük bir tamsayı olmalıdır.';
+                        if (errSpan) errSpan.textContent = 'Stok miktarı 0 veya daha büyük olmalıdır.';
                     }
 
                     // Kural: Stoğu 0 olan ürün otomatik pasife alınır (kayıt engellenmez)
@@ -303,7 +315,7 @@
             const zeroWarnEl = document.getElementById('zeroStockWarning');
 
             function syncZeroStockState() {
-                const currentStock = parseInt(stockInputEl?.value, 10) || 0;
+                const currentStock = parseFlexibleMoney(stockInputEl?.value);
                 if (currentStock <= 0) {
                     if (activeCheckboxEl) activeCheckboxEl.checked = false;
                     if (zeroWarnEl) zeroWarnEl.classList.remove('d-none');
@@ -321,7 +333,7 @@
 
                 // Kullanıcı aktiflik butonuna tıkladığında
                 activeCheckboxEl.addEventListener('click', function (e) {
-                    const currentStock = parseInt(stockInputEl.value, 10) || 0;
+                    const currentStock = parseFlexibleMoney(stockInputEl.value);
                     if (currentStock <= 0) {
                         e.preventDefault();
                         this.checked = false;

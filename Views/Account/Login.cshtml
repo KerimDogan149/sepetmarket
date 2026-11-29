@@ -4,107 +4,421 @@
     Layout = null;
 }
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" data-bs-theme="dark">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - SepetMarket POS & Stok</title>
+    <title>@ViewData["Title"] - SepetMarket POS &amp; Stok</title>
     <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            margin: 0;
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: #060b16;
+            font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            color: #f8fafc;
+            overflow-x: hidden;
+            position: relative;
         }
-        .login-card {
-            width: 100%;
-            max-width: 440px;
-            border: none;
-            border-radius: 1rem;
-            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.4);
+
+        /* Arka Plan Işık Küreleri & İnce Izgara */
+        .login-bg-effects {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
             overflow: hidden;
+            z-index: 0;
         }
+
+        .login-bg-grid {
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+            background-size: 42px 42px;
+            mask-image: radial-gradient(circle at 50% 50%, black 35%, transparent 80%);
+        }
+
+        .bg-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(95px);
+            opacity: 0.35;
+            animation: orbFloat 10s ease-in-out infinite alternate;
+        }
+
+        .bg-orb-1 {
+            width: 380px;
+            height: 380px;
+            background: #10b981;
+            top: -110px;
+            left: -80px;
+        }
+
+        .bg-orb-2 {
+            width: 360px;
+            height: 360px;
+            background: #0ea5e9;
+            bottom: -120px;
+            right: -70px;
+            animation-delay: 2.5s;
+        }
+
+        .bg-orb-3 {
+            width: 240px;
+            height: 240px;
+            background: #f59e0b;
+            top: 45%;
+            left: 55%;
+            opacity: 0.14;
+            animation-delay: 4s;
+        }
+
+        @@keyframes orbFloat {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(24px, -20px) scale(1.08); }
+        }
+
+        /* Cam Efektli Login Kartı */
+        .login-wrapper {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 445px;
+            padding: 1rem;
+        }
+
+        .login-card {
+            position: relative;
+            background: linear-gradient(155deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 16, 30, 0.96) 100%);
+            border: 1.5px solid rgba(56, 189, 248, 0.25);
+            border-radius: 1.35rem;
+            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72), 0 0 45px rgba(16, 185, 129, 0.12);
+            backdrop-filter: blur(22px);
+            overflow: hidden;
+            animation: cardReveal 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+
+        .login-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #10b981 0%, #38bdf8 55%, #f59e0b 100%);
+        }
+
+        @@keyframes cardReveal {
+            from {
+                opacity: 0;
+                transform: translateY(20px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
         .login-header {
-            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-            color: #fff;
-            padding: 2rem 1.75rem;
+            padding: 2rem 1.75rem 1.35rem;
             text-align: center;
+            background: linear-gradient(180deg, rgba(16, 185, 129, 0.12) 0%, transparent 100%);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
         }
-        .demo-badge {
-            cursor: pointer;
-            transition: all 0.15s ease;
+
+        .login-brand-icon {
+            width: 66px;
+            height: 66px;
+            margin: 0 auto 0.9rem;
+            border-radius: 1.15rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.95rem;
+            color: #34d399;
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(14, 165, 233, 0.2) 100%);
+            border: 1.5px solid rgba(52, 211, 153, 0.48);
+            box-shadow: 0 0 28px rgba(16, 185, 129, 0.3);
+            animation: iconHalo 3.2s ease-in-out infinite;
         }
-        .demo-badge:hover {
+
+        @@keyframes iconHalo {
+            0%, 100% { box-shadow: 0 0 22px rgba(16, 185, 129, 0.24); }
+            50% { box-shadow: 0 0 38px rgba(16, 185, 129, 0.45); }
+        }
+
+        .login-body {
+            padding: 1.65rem 1.75rem 1.75rem;
+        }
+
+        .login-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #94a3b8;
+            letter-spacing: 0.02em;
+            margin-bottom: 0.45rem;
+            display: block;
+        }
+
+        /* Koyu Cam Kapsül Inputlar */
+        .login-input-wrap {
+            display: flex;
+            align-items: stretch;
+            background: rgba(9, 14, 26, 0.85);
+            border: 1.5px solid rgba(148, 163, 184, 0.22);
+            border-radius: 0.85rem;
+            overflow: hidden;
+            transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .login-input-wrap:focus-within {
+            border-color: #38bdf8;
+            background: rgba(9, 14, 26, 0.98);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2), 0 6px 20px rgba(14, 165, 233, 0.16);
             transform: translateY(-1px);
-            box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+        }
+
+        .login-input-wrap.is-filled-flash {
+            border-color: #34d399;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.28);
+        }
+
+        .login-input-icon {
+            padding: 0 0.95rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            color: #64748b;
+            background: rgba(30, 41, 59, 0.45);
+            border-right: 1px solid rgba(148, 163, 184, 0.14);
+            transition: color 0.2s ease;
+        }
+
+        .login-input-wrap:focus-within .login-input-icon {
+            color: #38bdf8;
+        }
+
+        .login-input {
+            flex: 1;
+            background: transparent !important;
+            border: none !important;
+            outline: none !important;
+            box-shadow: none !important;
+            color: #f8fafc !important;
+            font-size: 0.93rem;
+            font-weight: 500;
+            padding: 0.72rem 0.9rem;
+        }
+
+        .login-input::placeholder {
+            color: #475569;
+        }
+
+        .login-eye-btn {
+            background: transparent;
+            border: none;
+            color: #64748b;
+            padding: 0 0.85rem;
+            cursor: pointer;
+            transition: color 0.2s ease;
+        }
+
+        .login-eye-btn:hover {
+            color: #e2e8f0;
+        }
+
+        /* Parıltılı Giriş Butonu */
+        .btn-login-submit {
+            position: relative;
+            overflow: hidden;
+            width: 100%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.55rem;
+            padding: 0.8rem 1.4rem;
+            border-radius: 0.88rem;
+            font-size: 0.96rem;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            color: #041b12;
+            background: linear-gradient(135deg, #34d399 0%, #10b981 55%, #059669 100%);
+            border: 1.5px solid rgba(167, 243, 208, 0.7);
+            box-shadow: 0 6px 24px rgba(16, 185, 129, 0.42);
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .btn-login-submit::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -120%;
+            width: 60%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+            transform: skewX(-22deg);
+            transition: left 0.55s ease;
+        }
+
+        .btn-login-submit:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(16, 185, 129, 0.58);
+        }
+
+        .btn-login-submit:hover::after {
+            left: 140%;
+        }
+
+        .btn-login-submit:active {
+            transform: translateY(0) scale(0.98);
+        }
+
+        /* Hızlı Test Hesapları Alanı */
+        .demo-box {
+            margin-top: 1.45rem;
+            padding: 0.95rem;
+            border-radius: 0.95rem;
+            background: rgba(9, 14, 26, 0.7);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        .demo-box-title {
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: #94a3b8;
+            margin-bottom: 0.65rem;
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .demo-account-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            padding: 0.58rem 0.8rem;
+            border-radius: 0.72rem;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            color: #e2e8f0;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            text-align: left;
+        }
+
+        .demo-account-btn:hover {
+            transform: translateY(-2px);
+            border-color: rgba(56, 189, 248, 0.55);
+            background: rgba(30, 41, 59, 0.92);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+        }
+
+        .demo-pass-pill {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.18rem 0.5rem;
+            border-radius: 0.45rem;
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            color: #7dd3fc;
+            flex-shrink: 0;
+        }
+
+        .validation-summary-valid {
+            display: none;
         }
     </style>
 </head>
 <body>
-    <div class="container px-3">
-        <div class="card login-card mx-auto">
+    <div class="login-bg-effects">
+        <div class="login-bg-grid"></div>
+        <div class="bg-orb bg-orb-1"></div>
+        <div class="bg-orb bg-orb-2"></div>
+        <div class="bg-orb bg-orb-3"></div>
+    </div>
+
+    <div class="login-wrapper">
+        <div class="login-card">
             <div class="login-header">
-                <div class="mb-2">
-                    <i class="bi bi-basket2-fill fs-1"></i>
+                <div class="login-brand-icon">
+                    <i class="bi bi-basket2-fill"></i>
                 </div>
-                <h4 class="fw-bold mb-1">SepetMarket POS</h4>
-                <p class="mb-0 small opacity-75">Satış, Kasa ve Stok Yönetim Sistemi</p>
+                <h4 class="fw-bold text-white mb-1">SepetMarket POS</h4>
+                <p class="mb-0 small text-secondary">Satış, Kasa ve Stok Yönetim Sistemi</p>
             </div>
-            <div class="card-body p-4">
-                <form asp-action="Login" asp-controller="Account" method="post">
+
+            <div class="login-body">
+                <form asp-action="Login" asp-controller="Account" method="post" id="loginForm">
                     <input type="hidden" asp-for="ReturnUrl" />
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 px-3 small rounded-3 border-danger border-opacity-50 mb-3" role="alert"></div>
 
                     <div class="mb-3">
-                        <label asp-for="Email" class="form-label fw-semibold small text-secondary"></label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-light"><i class="bi bi-envelope text-secondary"></i></span>
-                            <input asp-for="Email" id="emailInput" class="form-control" placeholder="ornek@sepetmarket.com" autocomplete="username" />
+                        <label asp-for="Email" class="login-label">E-Posta Adresi</label>
+                        <div class="login-input-wrap" id="emailWrap">
+                            <span class="login-input-icon"><i class="bi bi-envelope-fill"></i></span>
+                            <input asp-for="Email" id="emailInput" class="login-input" placeholder="ornek@sepetmarket.com" autocomplete="username" autofocus />
                         </div>
-                        <span asp-validation-for="Email" class="text-danger small"></span>
+                        <span asp-validation-for="Email" class="text-danger small mt-1 d-block"></span>
                     </div>
 
-                    <div class="mb-3">
-                        <label asp-for="Password" class="form-label fw-semibold small text-secondary"></label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-light"><i class="bi bi-lock text-secondary"></i></span>
-                            <input asp-for="Password" id="passwordInput" class="form-control" placeholder="••••••••" autocomplete="current-password" />
+                    <div class="mb-4">
+                        <label asp-for="Password" class="login-label">Şifre</label>
+                        <div class="login-input-wrap" id="passwordWrap">
+                            <span class="login-input-icon"><i class="bi bi-lock-fill"></i></span>
+                            <input asp-for="Password" id="passwordInput" type="password" class="login-input" placeholder="••••••••" autocomplete="current-password" />
+                            <button type="button" class="login-eye-btn" onclick="togglePasswordVisibility()" title="Şifreyi Göster / Gizle">
+                                <i id="passwordEyeIcon" class="bi bi-eye-fill"></i>
+                            </button>
                         </div>
-                        <span asp-validation-for="Password" class="text-danger small"></span>
+                        <span asp-validation-for="Password" class="text-danger small mt-1 d-block"></span>
                     </div>
 
-                    <div class="d-flex justify-content-between align-items-center mb-4">
-                        <div class="form-check">
-                            <input asp-for="RememberMe" class="form-check-input" />
-                            <label asp-for="RememberMe" class="form-check-label small text-secondary"></label>
-                        </div>
-                    </div>
-
-                    <button type="submit" class="btn btn-success w-100 py-2 fw-semibold">
-                        <i class="bi bi-box-arrow-in-right me-1"></i> Sisteme Giriş Yap
+                    <button type="submit" id="loginSubmitBtn" class="btn-login-submit">
+                        <i class="bi bi-box-arrow-in-right fs-5"></i>
+                        <span>Sisteme Giriş Yap</span>
                     </button>
                 </form>
 
-                <hr class="my-4" />
-
-                <div class="bg-light rounded-3 p-3 border">
-                    <div class="small fw-semibold text-secondary mb-2">
-                        <i class="bi bi-lightning-charge-fill text-warning me-1"></i> Hızlı Test Hesapları (Tıkla Doldur):
+                <!-- Hızlı Test Hesapları -->
+                <div class="demo-box">
+                    <div class="demo-box-title">
+                        <i class="bi bi-lightning-charge-fill text-warning"></i>
+                        <span>Hızlı Test Hesapları (Tıkla Doldur)</span>
                     </div>
                     <div class="d-grid gap-2">
-                        <button type="button" class="btn btn-outline-dark btn-sm text-start demo-badge d-flex justify-content-between align-items-center"
+                        <button type="button" class="demo-account-btn"
                                 onclick="fillCredentials('admin@sepetmarket.com', 'Admin123!')">
-                            <span><i class="bi bi-shield-lock-fill text-danger me-1"></i> <strong>Admin:</strong> admin@sepetmarket.com</span>
-                            <span class="badge bg-secondary">Admin123!</span>
+                            <span class="text-truncate">
+                                <i class="bi bi-shield-lock-fill text-danger me-1"></i>
+                                <strong class="text-white">Admin:</strong>
+                                <span class="text-secondary">admin@sepetmarket.com</span>
+                            </span>
+                            <span class="demo-pass-pill">Admin123!</span>
                         </button>
-                        <button type="button" class="btn btn-outline-dark btn-sm text-start demo-badge d-flex justify-content-between align-items-center"
+                        <button type="button" class="demo-account-btn"
                                 onclick="fillCredentials('kasiyer@sepetmarket.com', 'Kasiyer123!')">
-                            <span><i class="bi bi-pc-display-horizontal text-success me-1"></i> <strong>Kasiyer:</strong> kasiyer@sepetmarket.com</span>
-                            <span class="badge bg-secondary">Kasiyer123!</span>
+                            <span class="text-truncate">
+                                <i class="bi bi-pc-display-horizontal text-success me-1"></i>
+                                <strong class="text-white">Kasiyer:</strong>
+                                <span class="text-secondary">kasiyer@sepetmarket.com</span>
+                            </span>
+                            <span class="demo-pass-pill">Kasiyer123!</span>
                         </button>
                     </div>
                 </div>
@@ -115,10 +429,37 @@
     <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script>
         function fillCredentials(email, password) {
-            document.getElementById('emailInput').value = email;
-            document.getElementById('passwordInput').value = password;
+            const emailInp = document.getElementById('emailInput');
+            const passInp = document.getElementById('passwordInput');
+            emailInp.value = email;
+            passInp.value = password;
+
+            const wraps = [document.getElementById('emailWrap'), document.getElementById('passwordWrap')];
+            wraps.forEach(w => {
+                if (!w) return;
+                w.classList.add('is-filled-flash');
+                setTimeout(() => w.classList.remove('is-filled-flash'), 600);
+            });
+            document.getElementById('loginSubmitBtn')?.focus();
         }
+
+        function togglePasswordVisibility() {
+            const passInp = document.getElementById('passwordInput');
+            const eyeIcon = document.getElementById('passwordEyeIcon');
+            if (!passInp || !eyeIcon) return;
+
+            const isPassword = passInp.type === 'password';
+            passInp.type = isPassword ? 'text' : 'password';
+            eyeIcon.className = isPassword ? 'bi bi-eye-slash-fill text-info' : 'bi bi-eye-fill';
+        }
+
+        document.getElementById('loginForm')?.addEventListener('submit', function () {
+            const btn = document.getElementById('loginSubmitBtn');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span><span>Giriş Yapılıyor...</span>';
+            }
+        });
     </script>
 </body>
 </html>
-

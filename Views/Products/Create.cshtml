@@ -104,29 +104,42 @@
                         <!-- Açılış Stoğu -->
                         <div class="col-md-6">
                             <label asp-for="StockQuantity" class="form-label small fw-semibold text-secondary">Açılış Stok Miktarı *</label>
-                            <input asp-for="StockQuantity" type="number" min="0" class="form-control" placeholder="0" required />
-                            <div class="form-text text-secondary small">Açılış stok girişi için miktar zorunludur (en az 0).</div>
+                            <input asp-for="StockQuantity" type="text" inputmode="decimal" class="form-control" placeholder="0 (Tartılı ürünler için örn: 25,5)" required />
+                            <div class="form-text text-secondary small">Açılış stok girişi için miktar zorunludur (tartılı ürünlerde ondalık girilebilir).</div>
                             <span asp-validation-for="StockQuantity" class="text-danger small"></span>
                         </div>
 
                         <!-- Kritik Stok Eşiği -->
                         <div class="col-md-6">
                             <label asp-for="CriticalStockLevel" class="form-label small fw-semibold text-secondary">Kritik Stok Uyarı Sınırı *</label>
-                            <input asp-for="CriticalStockLevel" type="number" min="1" class="form-control" placeholder="Örn: 5" required />
+                            <input asp-for="CriticalStockLevel" type="text" inputmode="decimal" class="form-control" placeholder="Örn: 5" required />
                             <div class="form-text text-secondary small">Stok bu sınırın altına indiğinde sistem uyarı verir.</div>
                             <span asp-validation-for="CriticalStockLevel" class="text-danger small"></span>
                         </div>
                     </div>
 
-                    <div class="mt-3 mb-4">
-                        <div class="form-check form-switch d-flex align-items-center">
-                            <input asp-for="IsActive" class="form-check-input" id="isActiveCheckbox" />
-                            <label asp-for="IsActive" class="form-check-label text-white fw-semibold ms-2">Ürün Satışta (Aktif)</label>
+                    <div class="row g-3 mt-3 mb-4">
+                        <div class="col-md-6">
+                            <div class="form-check form-switch d-flex align-items-center">
+                                <input asp-for="IsActive" class="form-check-input" id="isActiveCheckbox" />
+                                <label asp-for="IsActive" class="form-check-label text-white fw-semibold ms-2">Ürün Satışta (Aktif)</label>
+                            </div>
+                            <div id="zeroStockWarning" class="alert alert-warning py-1 px-2 small mt-2 d-none" style="font-size: 0.76rem;">
+                                <i class="bi bi-exclamation-triangle-fill me-1"></i>Stoğu 0 olan ürün aktif (satışta) olarak kaydedilemez. Lütfen açılış stoğu giriniz veya ürünü pasif kaydediniz.
+                            </div>
+                            <span asp-validation-for="IsActive" class="text-danger small"></span>
                         </div>
-                        <div id="zeroStockWarning" class="alert alert-warning py-1 px-2 small mt-2 d-none" style="font-size: 0.76rem;">
-                            <i class="bi bi-exclamation-triangle-fill me-1"></i>Stoğu 0 olan ürün aktif (satışta) olarak kaydedilemez. Lütfen açılış stoğu giriniz veya ürünü pasif kaydediniz.
+                        <div class="col-md-6">
+                            <div class="form-check form-switch d-flex align-items-center">
+                                <input asp-for="IsWeighable" class="form-check-input" id="isWeighableCheckbox" />
+                                <label asp-for="IsWeighable" class="form-check-label text-info fw-semibold ms-2">
+                                    <i class="bi bi-speedometer2 me-1"></i>Tartılabilir Ürün (Dijital Terazi)
+                                </label>
+                            </div>
+                            <div class="form-text text-secondary small mt-1" style="font-size: 0.75rem;">
+                                İşaretlenirse POS dijital terazi ekranında listelenir ve gramajla satılır.
+                            </div>
                         </div>
-                        <span asp-validation-for="IsActive" class="text-danger small"></span>
                     </div>
 
                     <div class="d-flex justify-content-end gap-3 mt-4">
@@ -265,25 +278,35 @@
                         }
                     }
 
-                    // Kritik Stok kontrolü (en az 1)
+                    // Kritik Stok kontrolü (0'dan büyük)
                     const critInput = document.querySelector('input[name="CriticalStockLevel"]');
-                    const critVal = parseInt(critInput?.value, 10) || 0;
-                    if (critVal < 1) {
+                    const critVal = parseFlexibleMoney(critInput?.value);
+                    if (critVal <= 0) {
                         e.preventDefault();
                         hasError = true;
                         critInput?.classList.add('is-invalid');
                         const errSpan = document.querySelector('[data-valmsg-for="CriticalStockLevel"]');
-                        if (errSpan) errSpan.textContent = 'Kritik stok sınırı en az 1 olmalıdır.';
+                        if (errSpan) errSpan.textContent = 'Kritik stok sınırı 0\'dan büyük olmalıdır.';
                     }
 
                     // Kural: Stoğu 0 olan ürün aktif olarak kaydedilemez
                     const stockInput = document.querySelector('input[name="StockQuantity"]');
-                    const stockVal = parseInt(stockInput?.value, 10) || 0;
+                    const stockVal = parseFlexibleMoney(stockInput?.value);
                     const activeCheckboxEl = document.getElementById('isActiveCheckbox');
                     const zeroWarnEl = document.getElementById('zeroStockWarning');
                     if (activeCheckboxEl && stockVal <= 0) {
                         activeCheckboxEl.checked = false;
                         if (zeroWarnEl) zeroWarnEl.classList.remove('d-none');
+                    }
+                });
+            }
+
+            // Birim "Kg" seçilirse Tartılabilir switch'ini otomatik öner
+            if (unitSelect) {
+                unitSelect.on('change', function (val) {
+                    const weighCb = document.getElementById('isWeighableCheckbox');
+                    if (weighCb && val === 'Kg') {
+                        weighCb.checked = true;
                     }
                 });
             }
@@ -294,7 +317,7 @@
             const zeroWarnEl = document.getElementById('zeroStockWarning');
 
             function syncZeroStockState() {
-                const currentStock = parseInt(stockInputEl?.value, 10) || 0;
+                const currentStock = parseFlexibleMoney(stockInputEl?.value);
                 if (currentStock <= 0) {
                     if (activeCheckboxEl) activeCheckboxEl.checked = false;
                     if (zeroWarnEl) zeroWarnEl.classList.remove('d-none');
@@ -312,7 +335,7 @@
 
                 // Aktiflik checkbox'ına tıklandığında
                 activeCheckboxEl.addEventListener('click', function (e) {
-                    const currentStock = parseInt(stockInputEl.value, 10) || 0;
+                    const currentStock = parseFlexibleMoney(stockInputEl.value);
                     if (currentStock <= 0) {
                         e.preventDefault();
                         this.checked = false;
@@ -331,12 +354,19 @@
         });
 
         function generateBarcode() {
-            const prefix = "869";
-            let randomDigits = "";
-            for (let i = 0; i < 10; i++) {
-                randomDigits += Math.floor(Math.random() * 10);
+            const prefix = "869"; // Türkiye GS1 ülke kodu
+            let base12 = prefix;
+            for (let i = 0; i < 9; i++) {
+                base12 += Math.floor(Math.random() * 10);
             }
-            document.getElementById('barcodeInput').value = prefix + randomDigits;
+            // Resmi EAN-13 kontrol hanesi (Modulo-10 Check Digit)
+            let sum = 0;
+            for (let i = 0; i < 12; i++) {
+                const digit = parseInt(base12[i], 10);
+                sum += (i % 2 === 0) ? digit : digit * 3;
+            }
+            const checkDigit = (10 - (sum % 10)) % 10;
+            document.getElementById('barcodeInput').value = base12 + checkDigit;
         }
 
         function calcMargin() {

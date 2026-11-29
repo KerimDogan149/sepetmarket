@@ -6,7 +6,7 @@
     var isCritical = Model.StockQuantity <= Model.CriticalStockLevel;
     var inventoryRetailTotal = Model.StockQuantity * Model.SalePrice;
     var inventoryCostTotal = Model.StockQuantity * Model.PurchasePrice;
-    int totalSold = ViewBag.TotalSoldQuantity ?? 0;
+    decimal totalSold = ViewBag.TotalSoldQuantity ?? 0m;
     decimal totalRevenue = ViewBag.TotalSoldRevenue ?? 0m;
     int totalReceipts = ViewBag.TotalReceipts ?? 0;
 
@@ -40,6 +40,12 @@
                                     <i class="bi bi-pause-circle me-1"></i>Pasif
                                 </span>
                             }
+                            @if (Model.IsWeighable)
+                            {
+                                <span class="badge bg-info bg-opacity-20 text-info border border-info border-opacity-40 px-2 py-1">
+                                    <i class="bi bi-speedometer2 me-1"></i>Tartılabilir (Terazi)
+                                </span>
+                            }
                         </div>
                         <div class="d-flex align-items-center gap-3 text-secondary small">
                             <span><i class="bi bi-tag-fill me-1 text-info"></i>@(Model.Category?.Name ?? "Kategorisiz")</span>
@@ -64,6 +70,10 @@
                             <span>Listeye Dön</span>
                         </a>
                     }
+                    <button type="button" class="btn-header-label" onclick="openShelfLabelModal()" title="Reyon / Raf Fiyat &amp; Barkod Etiketi Yazdır">
+                        <i class="bi bi-printer-fill"></i>
+                        <span>Raf Etiketi Yazdır</span>
+                    </button>
                     <a asp-controller="Stock" asp-action="Index" asp-route-productId="@Model.Id" class="btn-header-stock">
                         <i class="bi bi-arrow-left-right"></i>
                         <span>Stok Giriş / Çıkış</span>
@@ -84,10 +94,10 @@
                 <div>
                     <div class="text-secondary small fw-semibold mb-1">Mevcut Stok Durumu</div>
                     <h3 class="fw-bold mb-0 @(isCritical ? "text-danger" : "text-white")">
-                        @Model.StockQuantity <span class="fs-6 fw-normal text-secondary">@Model.Unit</span>
+                        @Model.StockQuantity.ToString("0.###") <span class="fs-6 fw-normal text-secondary">@Model.Unit</span>
                     </h3>
                     <small class="text-secondary">
-                        Kritik Uyarı Eşiği: <strong class="text-info">@Model.CriticalStockLevel @Model.Unit</strong>
+                        Kritik Uyarı Eşiği: <strong class="text-info">@Model.CriticalStockLevel.ToString("0.###") @Model.Unit</strong>
                     </small>
                 </div>
                 <div class="stat-icon @(isCritical ? "bg-danger bg-opacity-25 text-danger" : "bg-success bg-opacity-25 text-success")">
@@ -158,11 +168,14 @@
                 <!-- Barkod Görsel Kapsülü -->
                 <div class="p-3 rounded-3 bg-dark bg-opacity-50 border border-secondary border-opacity-25 text-center mb-4">
                     <div class="text-secondary small mb-2">Barkod Numarası</div>
-                    <div class="d-flex align-items-center justify-content-center gap-2 mb-3">
+                    <div class="d-flex align-items-center justify-content-center gap-2 mb-3 flex-wrap">
                         <span id="barcodeText" class="font-monospace fs-4 fw-bold text-white letter-spacing-1">@Model.Barcode</span>
                         <button type="button" class="btn btn-sm btn-outline-info py-0 px-2" onclick="copyBarcode()" title="Barkodu Kopyala">
                             <i id="copyIcon" class="bi bi-clipboard"></i>
                             <span id="copyText" class="small">Kopyala</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-warning py-0 px-2" onclick="openShelfLabelModal()" title="Reyon için Barkodlu Raf Etiketi Yazdır">
+                            <i class="bi bi-printer-fill me-1"></i><span class="small">Raf Etiketi</span>
                         </button>
                     </div>
 
@@ -189,6 +202,15 @@
                         <span class="text-secondary small">Ürün Birimi:</span>
                         <span class="fw-semibold">@Model.Unit</span>
                     </li>
+                    @if (Model.IsWeighable)
+                    {
+                        <li class="list-group-item bg-transparent text-light border-secondary border-opacity-25 d-flex justify-content-between align-items-center px-0 py-2">
+                            <span class="text-secondary small">Terazi / Tartım:</span>
+                            <span class="badge bg-info bg-opacity-20 text-info border border-info border-opacity-40 px-2 py-1">
+                                <i class="bi bi-speedometer2 me-1"></i>Terazi ile Tartılabilir
+                            </span>
+                        </li>
+                    }
                     <li class="list-group-item bg-transparent text-light border-secondary border-opacity-25 d-flex justify-content-between align-items-center px-0 py-2">
                         <span class="text-secondary small">KDV Oranı:</span>
                         <span class="tax-rate-pill">%@Model.TaxRate</span>
@@ -381,11 +403,11 @@
                                                     break;
                                             }
                                         </td>
-                                        <td class="text-center text-secondary">@m.PreviousStock @Model.Unit</td>
+                                        <td class="text-center text-secondary">@m.PreviousStock.ToString("0.###") @Model.Unit</td>
                                         <td class="text-center fw-bold @(isPositive ? "text-success" : "text-danger")">
-                                            @(isPositive ? "+" : "-")@m.Quantity @Model.Unit
+                                            @(isPositive ? "+" : "-")@m.Quantity.ToString("0.###") @Model.Unit
                                         </td>
-                                        <td class="text-center fw-bold text-white">@m.NewStock @Model.Unit</td>
+                                        <td class="text-center fw-bold text-white">@m.NewStock.ToString("0.###") @Model.Unit</td>
                                         <td class="text-end text-secondary">@m.UnitCost.ToString("N2") ₺</td>
                                         <td class="text-secondary text-truncate" style="max-width: 180px;" title="@m.Note">
                                             @(string.IsNullOrWhiteSpace(m.Note) ? "-" : m.Note)
@@ -403,6 +425,112 @@
         </div>
     </div>
 </div>
+
+<!-- RAF / REYON FİYAT ETİKETİ ÖNİZLEME & YAZDIRMA MODALI -->
+<div class="modal fade" id="shelfLabelModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 560px;">
+        <div class="modal-content qs-modal-card pos-scale-card">
+            <div class="modal-header qs-modal-header pos-scale-header py-3 px-3 w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="pos-scale-header-icon">
+                        <i class="bi bi-printer-fill"></i>
+                    </div>
+                    <div>
+                        <h6 class="modal-title fw-bold text-white mb-0">Reyon / Raf Fiyat Etiketi Yazdır</h6>
+                        <small class="text-secondary" style="font-size: 0.74rem;">A4 kesim çizgili veya termal barkod etiket çıktısı</small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn" data-bs-dismiss="modal" title="Kapat">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <div class="modal-body p-3">
+                <!-- Etiket Ayarları -->
+                <div class="row g-3 mb-3">
+                    <div class="col-12">
+                        <label class="form-label small text-secondary fw-semibold mb-1">
+                            <i class="bi bi-aspect-ratio text-info me-1"></i>Etiket Boyutu
+                        </label>
+                        <div class="shelf-opt-group" id="shelfSizeGroup">
+                            <button type="button" class="shelf-opt-btn active" data-size="80x40" onclick="selectShelfSize('80x40', this)">
+                                <strong>80 × 40 mm</strong>
+                                <small>Standart Raf</small>
+                            </button>
+                            <button type="button" class="shelf-opt-btn" data-size="100x60" onclick="selectShelfSize('100x60', this)">
+                                <strong>100 × 60 mm</strong>
+                                <small>Büyük Reyon</small>
+                            </button>
+                            <button type="button" class="shelf-opt-btn" data-size="50x30" onclick="selectShelfSize('50x30', this)">
+                                <strong>50 × 30 mm</strong>
+                                <small>Küçük Ürün</small>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label class="form-label small text-secondary fw-semibold mb-1">
+                            <i class="bi bi-palette-fill text-warning me-1"></i>Etiket Stili
+                        </label>
+                        <div class="shelf-opt-group" id="shelfThemeGroup">
+                            <button type="button" class="shelf-opt-btn active" data-theme="classic" onclick="selectShelfTheme('classic', this)">
+                                <strong>Klasik Beyaz</strong>
+                                <small>Termal / Lazer</small>
+                            </button>
+                            <button type="button" class="shelf-opt-btn" data-theme="campaign" onclick="selectShelfTheme('campaign', this)">
+                                <strong>Sarı Kampanya</strong>
+                                <small>Dikkat Çekici</small>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label class="form-label small text-secondary fw-semibold mb-1">
+                            <i class="bi bi-files text-success me-1"></i>Basılacak Etiket Adedi
+                        </label>
+                        <div class="d-flex align-items-center gap-2">
+                            <input type="number" id="shelfCopyCountInput" class="form-control form-control-sm bg-dark text-white border-secondary font-monospace fw-bold text-center"
+                                   value="1" min="1" max="40" style="width: 72px; height: 36px;" oninput="updateShelfPreviewMeta()" />
+                            <div class="d-flex gap-1 flex-wrap">
+                                <button type="button" class="pos-scale-chip px-2" onclick="setShelfCopies(1)">1</button>
+                                <button type="button" class="pos-scale-chip px-2" onclick="setShelfCopies(2)">2</button>
+                                <button type="button" class="pos-scale-chip px-2" onclick="setShelfCopies(4)">4</button>
+                                <button type="button" class="pos-scale-chip px-2" onclick="setShelfCopies(8)">8</button>
+                                <button type="button" class="pos-scale-chip px-2" onclick="setShelfCopies(12)">12</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Canlı Etiket Önizleme Sahnesi -->
+                <div class="shelf-preview-stage mb-3">
+                    <div class="d-flex justify-content-between align-items-center w-100 mb-2 px-1">
+                        <span class="small text-secondary fw-semibold"><i class="bi bi-eye me-1 text-info"></i>Canlı Etiket Önizlemesi</span>
+                        <span id="shelfPreviewMetaBadge" class="badge bg-info bg-opacity-20 text-info border border-info border-opacity-30" style="font-size: 0.7rem;">
+                            80×40 mm · 1 Adet
+                        </span>
+                    </div>
+                    <div id="shelfPreviewHost" class="d-flex justify-content-center align-items-center w-100 py-2">
+                        <!-- JS ile canlı etiket render edilir -->
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn-shelf-close" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg"></i>
+                        <span>Kapat</span>
+                    </button>
+                    <button type="button" class="btn btn-scale-submit flex-fill" onclick="printShelfLabels()">
+                        <i class="bi bi-printer-fill"></i>
+                        <span>Raf Etiketini Yazdır</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Yalnızca Yazdırma Anında Görünecek Raf Etiketi Çıktı Alanı -->
+<div id="shelfLabelPrintArea" class="shelf-print-area" aria-hidden="true"></div>
 
 @section Scripts {
     <script src="~/lib/jsbarcode/JsBarcode.all.min.js"></script>
@@ -484,7 +612,7 @@
                     const rcptElem = document.getElementById('statReceiptCount');
                     const labelElem = document.getElementById('statFilterText');
 
-                    if (qtyElem) qtyElem.textContent = data.quantity;
+                    if (qtyElem) qtyElem.textContent = data.quantityFormatted ?? data.quantity;
                     if (revElem) revElem.textContent = data.revenueFormatted;
                     if (rcptElem) rcptElem.textContent = data.receiptCount;
                     if (labelElem) labelElem.textContent = data.filterLabel;
@@ -537,6 +665,165 @@
 
                 updateSalesStats('custom_month', null, this.value);
             });
+        }
+
+        // =========================================================================
+        // REYON / RAF FİYAT ETİKETİ ÖNİZLEME & YAZDIRMA
+        // =========================================================================
+        const shelfProductData = {
+            name: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Name)),
+            barcode: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Barcode)),
+            category: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Category?.Name ?? "Genel")),
+            unit: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Unit)),
+            taxRate: @Model.TaxRate,
+            priceFormatted: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SalePrice.ToString("N2", new System.Globalization.CultureInfo("tr-TR")))),
+            printDate: "@DateTime.Today.ToString("dd.MM.yyyy")"
+        };
+
+        let activeShelfSize = '80x40';
+        let activeShelfTheme = 'classic';
+
+        function openShelfLabelModal() {
+            renderShelfPreview();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('shelfLabelModal')).show();
+        }
+
+        function selectShelfSize(size, btn) {
+            activeShelfSize = size;
+            document.querySelectorAll('#shelfSizeGroup .shelf-opt-btn').forEach(b => b.classList.remove('active'));
+            btn?.classList.add('active');
+            renderShelfPreview();
+        }
+
+        function selectShelfTheme(theme, btn) {
+            activeShelfTheme = theme;
+            document.querySelectorAll('#shelfThemeGroup .shelf-opt-btn').forEach(b => b.classList.remove('active'));
+            btn?.classList.add('active');
+            renderShelfPreview();
+        }
+
+        function setShelfCopies(n) {
+            const inp = document.getElementById('shelfCopyCountInput');
+            if (inp) inp.value = n;
+            updateShelfPreviewMeta();
+        }
+
+        function getShelfCopies() {
+            const raw = parseInt(document.getElementById('shelfCopyCountInput')?.value || '1', 10);
+            return Math.min(40, Math.max(1, isNaN(raw) ? 1 : raw));
+        }
+
+        function updateShelfPreviewMeta() {
+            const badge = document.getElementById('shelfPreviewMetaBadge');
+            if (badge) {
+                const sizeText = activeShelfSize.replace('x', '×') + ' mm';
+                badge.textContent = `${sizeText} · ${getShelfCopies()} Adet`;
+            }
+        }
+
+        function buildShelfLabelHtml(svgId) {
+            const isSmall = activeShelfSize === '50x30';
+            const sizeClass = `size-${activeShelfSize}`;
+            const themeClass = `theme-${activeShelfTheme}`;
+
+            return `
+                <div class="shelf-label-card ${sizeClass} ${themeClass}">
+                    <div class="sl-name">${escapeShelfHtml(shelfProductData.name)}</div>
+                    <div class="sl-mid">
+                        <div class="sl-meta">
+                            <span>Birim: <strong>${escapeShelfHtml(shelfProductData.unit)}</strong></span>
+                            ${!isSmall ? `<span>KDV Dahil (%${shelfProductData.taxRate})</span>` : ''}
+                        </div>
+                        <div class="sl-price">
+                            <span class="sl-price-num">${shelfProductData.priceFormatted}</span>
+                            <span class="sl-price-cur">₺</span>
+                        </div>
+                    </div>
+                    <div class="sl-bottom">
+                        <svg id="${svgId}" class="sl-barcode-svg"></svg>
+                        <div class="sl-foot">
+                            <span class="sl-code">${escapeShelfHtml(shelfProductData.barcode)}</span>
+                            <span class="sl-date">${shelfProductData.printDate}</span>
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        function drawShelfBarcode(svgSelector) {
+            const raw = (shelfProductData.barcode || '').trim();
+            if (!raw || typeof JsBarcode === 'undefined') return;
+
+            const isSmall = activeShelfSize === '50x30';
+            const isLarge = activeShelfSize === '100x60';
+            const opts = {
+                width: isSmall ? 1.15 : (isLarge ? 1.85 : 1.45),
+                height: isSmall ? 22 : (isLarge ? 40 : 28),
+                displayValue: false,
+                margin: 1,
+                background: 'transparent',
+                lineColor: '#000000'
+            };
+
+            try {
+                JsBarcode(svgSelector, raw, {
+                    ...opts,
+                    format: (raw.length === 13) ? 'EAN13' : ((raw.length === 8) ? 'EAN8' : 'CODE128')
+                });
+            } catch {
+                try {
+                    JsBarcode(svgSelector, raw, { ...opts, format: 'CODE128' });
+                } catch { }
+            }
+        }
+
+        function renderShelfPreview() {
+            const host = document.getElementById('shelfPreviewHost');
+            if (!host) return;
+            host.innerHTML = buildShelfLabelHtml('shelfPreviewBarcodeSvg');
+            drawShelfBarcode('#shelfPreviewBarcodeSvg');
+            updateShelfPreviewMeta();
+        }
+
+        function printShelfLabels() {
+            const copies = getShelfCopies();
+            const area = document.getElementById('shelfLabelPrintArea');
+            if (!area) return;
+
+            let html = '';
+            for (let i = 0; i < copies; i++) {
+                html += buildShelfLabelHtml(`shelfPrintSvg_${i}`);
+            }
+            area.innerHTML = html;
+
+            for (let i = 0; i < copies; i++) {
+                drawShelfBarcode(`#shelfPrintSvg_${i}`);
+            }
+
+            document.body.classList.add('printing-shelf-labels');
+            const cleanup = () => {
+                document.body.classList.remove('printing-shelf-labels');
+                area.innerHTML = '';
+                window.removeEventListener('afterprint', cleanup);
+            };
+            window.addEventListener('afterprint', cleanup);
+
+            setTimeout(() => {
+                window.print();
+                // Bazı tarayıcılarda afterprint gecikirse emniyet temizliği
+                setTimeout(() => {
+                    if (document.body.classList.contains('printing-shelf-labels')) {
+                        cleanup();
+                    }
+                }, 1500);
+            }, 80);
+        }
+
+        function escapeShelfHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
         }
     </script>
 }
