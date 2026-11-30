@@ -341,7 +341,103 @@
         }
 
         .validation-summary-valid {
-            display: none;
+            display: none !important;
+        }
+
+        .login-error-card {
+            position: relative;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.85rem;
+            padding: 0.9rem 1rem 0.9rem 1.05rem;
+            margin-bottom: 1.25rem;
+            border-radius: 0.9rem;
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.14), rgba(127, 29, 29, 0.22));
+            border: 1px solid rgba(248, 113, 113, 0.35);
+            box-shadow: 0 10px 28px rgba(239, 68, 68, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(12px);
+            overflow: hidden;
+            animation: loginAlertIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        .login-error-card::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: linear-gradient(180deg, #fb7185, #ef4444);
+        }
+
+        .login-error-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 0.65rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid rgba(248, 113, 113, 0.4);
+            color: #fca5a5;
+            font-size: 1.05rem;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.22);
+        }
+
+        .login-error-body {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .login-error-title {
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #fda4af;
+            margin-bottom: 0.2rem;
+        }
+
+        .login-error-list ul {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .login-error-list li {
+            font-size: 0.82rem;
+            line-height: 1.45;
+            color: #fee2e2;
+            font-weight: 500;
+        }
+
+        .login-error-close {
+            background: transparent;
+            border: none;
+            color: rgba(254, 202, 202, 0.65);
+            padding: 0.15rem 0.25rem;
+            border-radius: 0.4rem;
+            cursor: pointer;
+            transition: color 0.15s ease, background 0.15s ease, transform 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .login-error-close:hover {
+            color: #ffffff;
+            background: rgba(239, 68, 68, 0.22);
+            transform: rotate(90deg);
+        }
+
+        @@keyframes loginAlertIn {
+            0% {
+                opacity: 0;
+                transform: translateY(-8px) scale(0.98);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
         }
     </style>
 </head>
@@ -366,13 +462,30 @@
             <div class="login-body">
                 <form asp-action="Login" asp-controller="Account" method="post" id="loginForm">
                     <input type="hidden" asp-for="ReturnUrl" />
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 px-3 small rounded-3 border-danger border-opacity-50 mb-3" role="alert"></div>
+                    @{
+                        var hasModelOnlyErrors = ViewData.ModelState.TryGetValue(string.Empty, out var rootEntry) && rootEntry.Errors.Count > 0;
+                    }
+                    @if (hasModelOnlyErrors)
+                    {
+                        <div id="loginErrorCard" class="login-error-card" role="alert">
+                            <div class="login-error-icon">
+                                <i class="bi bi-shield-exclamation"></i>
+                            </div>
+                            <div class="login-error-body">
+                                <div class="login-error-title">Giriş Yapılamadı</div>
+                                <div asp-validation-summary="ModelOnly" class="login-error-list"></div>
+                            </div>
+                            <button type="button" class="login-error-close" onclick="document.getElementById('loginErrorCard')?.remove()" title="Kapat">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+                    }
 
                     <div class="mb-3">
                         <label asp-for="Email" class="login-label">E-Posta Adresi</label>
                         <div class="login-input-wrap" id="emailWrap">
                             <span class="login-input-icon"><i class="bi bi-envelope-fill"></i></span>
-                            <input asp-for="Email" id="emailInput" class="login-input" placeholder="ornek@sepetmarket.com" autocomplete="username" autofocus />
+                            <input asp-for="Email" id="emailInput" type="email" class="login-input" placeholder="ornek@sepetmarket.com" autocomplete="username" autofocus />
                         </div>
                         <span asp-validation-for="Email" class="text-danger small mt-1 d-block"></span>
                     </div>
@@ -403,10 +516,28 @@
                     </div>
                     <div class="d-grid gap-2">
                         <button type="button" class="demo-account-btn"
+                                onclick="fillCredentials('owner@sepetmarket.com', 'Owner123!')">
+                            <span class="text-truncate">
+                                <i class="bi bi-award-fill text-warning me-1"></i>
+                                <strong class="text-white">Kurucu (Owner):</strong>
+                                <span class="text-secondary">owner@sepetmarket.com</span>
+                            </span>
+                            <span class="demo-pass-pill">Owner123!</span>
+                        </button>
+                        <button type="button" class="demo-account-btn"
+                                onclick="fillCredentials('superadmin@sepetmarket.com', 'SuperAdmin123!')">
+                            <span class="text-truncate">
+                                <i class="bi bi-stars text-info me-1"></i>
+                                <strong class="text-white">SuperAdmin:</strong>
+                                <span class="text-secondary">superadmin@sepetmarket.com</span>
+                            </span>
+                            <span class="demo-pass-pill">SuperAdmin123!</span>
+                        </button>
+                        <button type="button" class="demo-account-btn"
                                 onclick="fillCredentials('admin@sepetmarket.com', 'Admin123!')">
                             <span class="text-truncate">
                                 <i class="bi bi-shield-lock-fill text-danger me-1"></i>
-                                <strong class="text-white">Admin:</strong>
+                                <strong class="text-white">Mağaza Admin:</strong>
                                 <span class="text-secondary">admin@sepetmarket.com</span>
                             </span>
                             <span class="demo-pass-pill">Admin123!</span>

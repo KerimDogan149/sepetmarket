@@ -1,0 +1,1282 @@
+@model SepetMarket.Areas.Admin.Models.AdminCompaniesIndexViewModel
+@using SepetMarket.Models.Entities
+@{
+    ViewData["Title"] = "Mağaza Yönetimi";
+    var rawCompanies = ViewBag.RawCompanies as Dictionary<int, Company> ?? new Dictionary<int, Company>();
+    var openCreateModal = ViewBag.OpenCreateModal as bool? ?? false;
+    var isFiltered = !string.IsNullOrWhiteSpace(Model.Search) || Model.StatusFilter != "all" || Model.SortByExpiry;
+}
+
+<!-- 1. Hero Bandı -->
+<div class="card finance-hero-card mb-4">
+    <div class="card-body p-3 px-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="finance-hero-icon admin-hero-icon">
+                    <i class="bi bi-buildings-fill"></i>
+                </div>
+                <div>
+                    <h5 class="fw-bold text-white mb-1">
+                        Kayıtlı Mağazalar · <span class="text-warning">@Model.ActiveCount / @Model.TotalCount Aktif</span>
+                    </h5>
+                    <small class="text-secondary" style="font-size: 0.78rem;">
+                        Yeni mağaza açın, abonelik sürelerini yönetin veya tek tıkla mağaza ekranına girin
+                    </small>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button" class="btn-form-submit px-3 py-2"
+                        data-bs-toggle="modal" data-bs-target="#createCompanyModal">
+                    <i class="bi bi-plus-circle-fill"></i>
+                    <span>Yeni Mağaza Aç</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. 4'lü KPI Kartları -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-amber h-100" style="animation-delay: 0.04s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Toplam Mağaza</div>
+                    <h4 class="fw-bold mb-1 text-white font-monospace">@Model.TotalCount</h4>
+                    <small class="text-secondary"><span class="text-info fw-semibold">@(Model.TotalCount - Model.TrialCount) Abonelik</span> · <span class="text-warning fw-semibold">@Model.TrialCount Deneme</span></small>
+                </div>
+                <div class="stat-icon bg-warning bg-opacity-25 text-warning finance-kpi-icon">
+                    <i class="bi bi-shop-window"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-emerald h-100" style="animation-delay: 0.1s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Aktif Mağaza</div>
+                    <h4 class="fw-bold mb-1 text-success font-monospace">@Model.ActiveCount</h4>
+                    <small class="text-secondary">Açık ve işlem yapan</small>
+                </div>
+                <div class="stat-icon bg-success bg-opacity-25 text-success finance-kpi-icon">
+                    <i class="bi bi-check-circle-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-rose h-100" style="animation-delay: 0.16s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Pasif Mağaza</div>
+                    <h4 class="fw-bold mb-1 text-danger font-monospace">@Model.PassiveCount</h4>
+                    <small class="text-secondary">Erişimi askıda</small>
+                </div>
+                <div class="stat-icon bg-danger bg-opacity-25 text-danger finance-kpi-icon">
+                    <i class="bi bi-slash-circle-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-cyan h-100" style="animation-delay: 0.22s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Mağaza Personeli</div>
+                    <h4 class="fw-bold mb-1 text-info font-monospace">@Model.TotalUsersAcrossCompanies</h4>
+                    <small class="text-secondary">Yönetici ve kasiyerler</small>
+                </div>
+                <div class="stat-icon bg-info bg-opacity-25 text-info finance-kpi-icon">
+                    <i class="bi bi-people-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 3. Filtre Çubuğu -->
+<div class="card dark-panel-card mb-4">
+    <div class="card-body p-3">
+        <form method="get" asp-area="Admin" asp-controller="Companies" asp-action="Index" class="row g-3 align-items-center">
+            <div class="col-12 col-md-5 col-lg-4">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon"><i class="bi bi-search"></i></span>
+                    <input type="text" name="search" value="@Model.Search" class="pos-capsule-input"
+                           placeholder="Mağaza adı, kodu veya telefon ara..." autocomplete="off" />
+                </div>
+            </div>
+            <div class="col-12 col-md-4 col-lg-3">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon icon-purple"><i class="bi bi-funnel"></i></span>
+                    <select name="status" id="companyStatusFilterSelect" autocomplete="off">
+                        <option value="all" selected="@(Model.StatusFilter == "all")">Tüm Mağazalar</option>
+                        <option value="active" selected="@(Model.StatusFilter == "active")">Sadece Aktifler</option>
+                        <option value="trial" selected="@(Model.StatusFilter == "trial")">Sadece Deneme Sürümleri</option>
+                        <option value="passive" selected="@(Model.StatusFilter == "passive")">Sadece Pasifler</option>
+                        <option value="expired" selected="@(Model.StatusFilter == "expired")">Süresi Bitenler</option>
+                    </select>
+                </div>
+            </div>
+            <div class="col-12 col-md-auto d-flex align-items-center">
+                <div class="form-check form-switch d-flex align-items-center ps-0 mb-0 px-3 py-2 rounded-3"
+                     style="background: rgba(245, 158, 11, 0.07); border: 1px solid rgba(245, 158, 11, 0.24);">
+                    <input class="form-check-input ms-0 me-2" type="checkbox" role="switch"
+                           name="sortByExpiry" value="true" id="sortByExpirySwitch"
+                           @(Model.SortByExpiry ? "checked" : "")
+                           onchange="this.form.submit()" />
+                    <label class="form-check-label small fw-semibold text-warning mb-0" for="sortByExpirySwitch" style="cursor: pointer;">
+                        <i class="bi bi-hourglass-split me-1"></i>Bitiş Süresi Yaklaşana Göre
+                    </label>
+                </div>
+            </div>
+            <div class="col-12 col-md-auto ms-md-auto d-flex justify-content-md-end gap-2">
+                <button type="submit" class="btn-filter-submit">
+                    <i class="bi bi-funnel-fill"></i>
+                    <span>Filtrele</span>
+                </button>
+                @if (isFiltered)
+                {
+                    <a asp-area="Admin" asp-controller="Companies" asp-action="Index" class="btn-filter-reset">
+                        <i class="bi bi-x-circle-fill"></i>
+                        <span>Temizle</span>
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 4. Mağazalar Tablosu -->
+<div class="card dark-panel-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0" style="--bs-table-bg: transparent;">
+                <thead>
+                    <tr class="text-secondary small border-bottom border-secondary border-opacity-25">
+                        <th class="ps-4 py-3">Mağaza</th>
+                        <th class="py-3 text-center">Kapasite</th>
+                        <th class="py-3 text-center">Son Aktivite</th>
+                        <th class="py-3 text-center">Sürüm</th>
+                        <th class="py-3 text-center">Abonelik</th>
+                        <th class="py-3 text-center">Durum</th>
+                        <th class="pe-4 py-3 text-end">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Companies.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center py-5 text-secondary">
+                                <i class="bi bi-shop-window fs-1 d-block mb-2 opacity-50"></i>
+                                Eşleşen mağaza bulunamadı.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var comp in Model.Companies)
+                        {
+                            rawCompanies.TryGetValue(comp.Id, out var raw);
+                            <tr>
+                                <td class="ps-4 py-3">
+                                    <div class="fw-bold text-white">@comp.Name</div>
+                                    <div class="d-flex align-items-center gap-2 mt-1 flex-wrap">
+                                        <span class="sale-cashier-pill"><i class="bi bi-hash"></i><span class="font-monospace">@comp.Code</span></span>
+                                        @if (!string.IsNullOrWhiteSpace(comp.City))
+                                        {
+                                            <small class="text-info"><i class="bi bi-geo-alt-fill me-1"></i>@(string.IsNullOrWhiteSpace(comp.District) ? comp.City : $"{comp.District} / {comp.City}")</small>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(comp.Phone))
+                                        {
+                                            <small class="text-secondary"><i class="bi bi-telephone me-1"></i>@comp.Phone</small>
+                                        }
+                                    </div>
+                                </td>
+                                <td class="py-3 text-center">
+                                    <span class="badge bg-info bg-opacity-25 text-info me-1">@comp.UserCount kişi</span>
+                                    <span class="badge bg-secondary bg-opacity-25 text-light me-1">@comp.ProductCount ürün</span>
+                                    <span class="badge bg-primary bg-opacity-25 text-primary">@comp.TransactionCount işlem</span>
+                                </td>
+                                <td class="py-3 text-center">
+                                    @if (!comp.LastActivityAt.HasValue)
+                                    {
+                                        <span class="badge rounded-pill bg-secondary bg-opacity-25 text-secondary">Henüz işlem yok</span>
+                                    }
+                                    else if (comp.LastActivityAt.Value.Date == DateTime.Today)
+                                    {
+                                        <span class="badge rounded-pill bg-success bg-opacity-25 text-success">Bugün @comp.LastActivityAt.Value.ToString("HH:mm")</span>
+                                    }
+                                    else
+                                    {
+                                        var daysAgo = Math.Max(1, (int)(DateTime.Now - comp.LastActivityAt.Value).TotalDays);
+                                        var badgeCls = daysAgo <= 3 ? "bg-info bg-opacity-25 text-info" : (daysAgo <= 14 ? "bg-warning bg-opacity-25 text-warning" : "bg-danger bg-opacity-25 text-danger");
+                                        <span class="badge rounded-pill @badgeCls">@daysAgo gün önce</span>
+                                    }
+                                </td>
+                                <td class="py-3 text-center">
+                                    @if (comp.IsTrial)
+                                    {
+                                        <span class="badge rounded-pill @(comp.IsSubscriptionExpired ? "bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50" : "bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50") px-2 py-1 d-inline-flex align-items-center gap-1">
+                                            <i class="bi bi-lightning-charge-fill"></i>
+                                            <span>Deneme Sürümü</span>
+                                        </span>
+                                    }
+                                    else if (comp.SubscriptionEndDate.HasValue)
+                                    {
+                                        <span class="badge rounded-pill bg-primary bg-opacity-25 text-info border border-info border-opacity-25 px-2 py-1 d-inline-flex align-items-center gap-1">
+                                            <i class="bi bi-patch-check-fill"></i>
+                                            <span>Abonelik</span>
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill bg-secondary bg-opacity-25 text-light border border-secondary border-opacity-25 px-2 py-1 d-inline-flex align-items-center gap-1">
+                                            <i class="bi bi-infinity"></i>
+                                            <span>Süresiz</span>
+                                        </span>
+                                    }
+                                </td>
+                                <td class="py-3 text-center">
+                                    @if (comp.SubscriptionEndDate.HasValue)
+                                    {
+                                        var rangeText = comp.SubscriptionStartDate.HasValue
+                                            ? $"{comp.SubscriptionStartDate.Value:dd.MM.yy} – {comp.SubscriptionEndDate.Value:dd.MM.yy}"
+                                            : comp.SubscriptionEndDate.Value.ToString("dd.MM.yyyy");
+                                        if (comp.IsSubscriptionExpired)
+                                        {
+                                            <span class="badge rounded-pill bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50 px-2 py-1 d-inline-flex align-items-center gap-1">
+                                                <i class="bi bi-exclamation-octagon-fill"></i>
+                                                <span>@(comp.IsTrial ? "Deneme Süresi Bitti" : "Süre Bitti")</span>
+                                            </span>
+                                            <small class="text-secondary d-block mt-1 font-monospace" style="font-size: 0.68rem;">@rangeText</small>
+                                        }
+                                        else
+                                        {
+                                            var remainingDays = (comp.SubscriptionEndDate.Value.Date - DateTime.Today).Days;
+                                            <span class="badge rounded-pill @(remainingDays <= 7 ? "bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50" : "bg-info bg-opacity-25 text-info") px-2 py-1">
+                                                @rangeText
+                                            </span>
+                                            @if (remainingDays <= 7)
+                                            {
+                                                <small class="text-warning d-block mt-1 fw-semibold" style="font-size: 0.68rem;">
+                                                    @(remainingDays == 0 ? "Bugün son gün!" : $"Son {remainingDays} gün")
+                                                </small>
+                                            }
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill bg-secondary bg-opacity-25 text-secondary">Süresiz</span>
+                                    }
+                                </td>
+                                <td class="py-3 text-center">
+                                    @if (comp.IsActive)
+                                    {
+                                        <span class="badge rounded-pill bg-success bg-opacity-25 text-success border border-success border-opacity-25 px-2 py-1">
+                                            <i class="bi bi-circle-fill me-1" style="font-size: 0.48rem;"></i>Aktif
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill bg-danger bg-opacity-25 text-danger border border-danger border-opacity-25 px-2 py-1">
+                                            <i class="bi bi-slash-circle me-1"></i>Pasif
+                                        </span>
+                                        @if (comp.IsSubscriptionExpired)
+                                        {
+                                            <small class="text-danger d-block mt-1" style="font-size: 0.66rem;">
+                                                @(comp.IsTrial ? "Deneme süresi bitti" : "Abonelik süresi bitti")
+                                            </small>
+                                        }
+                                    }
+                                </td>
+                                <td class="pe-4 py-3 text-end">
+                                    <div class="d-inline-flex align-items-center gap-2">
+                                        <form asp-area="Admin" asp-controller="Companies" asp-action="EnterCompany" asp-route-id="@comp.Id" method="post" class="d-inline m-0">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn-enter-store" title="Bu mağazanın POS, Ürün ve Rapor ekranlarına gir">
+                                                <i class="bi bi-box-arrow-in-right"></i>
+                                                <span>Mağazaya Gir</span>
+                                            </button>
+                                        </form>
+                                        <a asp-area="Admin" asp-controller="Companies" asp-action="Details" asp-route-id="@comp.Id"
+                                           class="btn-action-details" title="Mağaza Detayı">
+                                            <i class="bi bi-eye-fill"></i>
+                                        </a>
+                                        <button type="button" class="btn-action-edit" title="Mağazayı Düzenle"
+                                                data-id="@comp.Id"
+                                                data-name="@comp.Name"
+                                                data-code="@comp.Code"
+                                                data-phone="@(raw?.Phone ?? "")"
+                                                data-city="@(raw?.City ?? "")"
+                                                data-district="@(raw?.District ?? "")"
+                                                data-address="@(raw?.Address ?? "")"
+                                                data-taxno="@(raw?.TaxNumber ?? "")"
+                                                data-taxoffice="@(raw?.TaxOffice ?? "")"
+                                                data-header="@(raw?.ReceiptHeader ?? comp.Name)"
+                                                data-footer="@(raw?.ReceiptFooter ?? "")"
+                                                data-subfooter="@(raw?.ReceiptSubFooter ?? "MALİ DEĞERİ YOKTUR - BİLGİ FİŞİDİR")"
+                                                data-substart="@(raw?.SubscriptionStartDate?.ToString("yyyy-MM-dd") ?? "")"
+                                                data-subend="@(raw?.SubscriptionEndDate?.ToString("yyyy-MM-dd") ?? "")"
+                                                data-istrial="@(raw?.IsTrial == true ? "true" : "false")"
+                                                data-active="@(comp.IsActive ? "true" : "false")"
+                                                onclick="openEditCompanyModal(this)">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </button>
+                                        <button type="button"
+                                                class="btn-action-toggle @(comp.IsActive ? "toggle-active" : "toggle-zero-stock")"
+                                                data-id="@comp.Id"
+                                                data-name="@comp.Name"
+                                                data-code="@comp.Code"
+                                                data-active="@(comp.IsActive ? "true" : "false")"
+                                                onclick="openToggleCompanyModal(this)"
+                                                title="@(comp.IsActive ? "Mağaza Aktif — Pasife Al" : "Mağaza Pasif — Aktif Et")">
+                                            <i class="bi @(comp.IsActive ? "bi-check-circle-fill" : "bi-slash-circle-fill")"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Sayfalama Component (Max 10 Mağaza / Sayfa) -->
+        @await Component.InvokeAsync("Pagination", Model.PagedCompanies)
+    </div>
+</div>
+
+<!-- Modal 1: Yeni Mağaza & İlk Yönetici Oluşturma Sihirbazı -->
+<div class="modal fade" id="createCompanyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content qs-modal-card pos-misc-card">
+            <div class="modal-header qs-modal-header pos-misc-header py-3 px-3 w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="pos-misc-header-icon">
+                        <i class="bi bi-building-add"></i>
+                    </div>
+                    <div>
+                        <h6 class="modal-title fw-bold text-white mb-0">Yeni Mağaza Aç &amp; İlk Yöneticiyi Tanımla</h6>
+                        <small class="text-secondary" style="font-size: 0.74rem;">Tek adımda mağaza ve ilk yönetici hesabı oluşturulur</small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn" data-bs-dismiss="modal" title="Kapat">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <form id="createCompanyForm" asp-area="Admin" asp-controller="Companies" asp-action="Create" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-body p-4">
+                    <div id="createCompanyFormAlert" class="alert alert-danger py-2 px-3 small rounded-3 d-none mb-3"></div>
+                    <div class="row g-4">
+                        <!-- Sol Sütun: Mağaza Bilgileri -->
+                        <div class="col-md-6">
+                            <div class="small fw-bold text-info text-uppercase mb-3">
+                                <i class="bi bi-shop-window me-1"></i>1. Mağaza Bilgileri
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small text-secondary fw-semibold mb-1">Mağaza Adı *</label>
+                                <div class="pos-misc-field-wrap">
+                                    <span class="pos-misc-field-icon"><i class="bi bi-shop"></i></span>
+                                    <input type="text" name="Name" id="createCompNameInput" class="form-control pos-misc-field-input" required minlength="2" maxlength="150" placeholder="Örn: Kadıköy Şube Market" />
+                                </div>
+                            </div>
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label small text-secondary fw-semibold mb-1 d-flex align-items-center justify-content-between">
+                                        <span>Mağaza Kodu</span>
+                                        <span class="badge bg-info bg-opacity-25 text-info" style="font-size: 0.62rem;">Otomatik</span>
+                                    </label>
+                                    <div class="pos-misc-field-wrap">
+                                        <span class="pos-misc-field-icon"><i class="bi bi-hash"></i></span>
+                                        <input type="text" name="Code" id="createCompCodeInput" class="form-control pos-misc-field-input text-uppercase font-monospace text-info" readonly placeholder="OTOMATIK-01" />
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small text-secondary fw-semibold mb-1">Mağaza Telefonu *</label>
+                                    <div class="pos-misc-field-wrap">
+                                        <span class="pos-misc-field-icon"><i class="bi bi-telephone"></i></span>
+                                        <input type="tel" name="Phone" id="createCompStorePhone" inputmode="numeric"
+                                               class="form-control pos-misc-field-input font-monospace"
+                                               required maxlength="14"
+                                               pattern="^0\d{3}\s?\d{3}\s?\d{2}\s?\d{2}$"
+                                               placeholder="0212 XXX XX XX" />
+                                    </div>
+                                    <small id="createCompStorePhoneHint" class="text-secondary d-block mt-1" style="font-size: 0.68rem;">
+                                        0 ile başlayan 11 hane
+                                    </small>
+                                </div>
+                            </div>
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label small text-secondary fw-semibold mb-1">İl *</label>
+                                    <select name="City" id="createCompCity" placeholder="İl seçiniz..." autocomplete="off">
+                                        <option value="">İl seçiniz...</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small text-secondary fw-semibold mb-1">İlçe *</label>
+                                    <select name="District" id="createCompDistrict" placeholder="Önce il seçin..." autocomplete="off" disabled>
+                                        <option value="">Önce il seçin...</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label small text-secondary fw-semibold mb-1">Mahalle &amp; Açık Adres *</label>
+                                    <div class="pos-misc-field-wrap">
+                                        <span class="pos-misc-field-icon"><i class="bi bi-geo-alt"></i></span>
+                                        <input type="text" name="Address" id="createCompAddressInput" class="form-control pos-misc-field-input" required minlength="5" maxlength="300" placeholder="Mahalle, Cadde / Sokak, Bina No..." />
+                                    </div>
+                                </div>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-6">
+                                        <label class="form-label small text-secondary fw-semibold mb-1">Vergi Dairesi <span class="fw-normal opacity-75">(Opsiyonel)</span></label>
+                                        <div class="pos-misc-field-wrap">
+                                            <input type="text" name="TaxOffice" id="createCompTaxOfficeInput" class="form-control pos-misc-field-input" maxlength="100" placeholder="Opsiyonel" />
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small text-secondary fw-semibold mb-1">Vergi / TC No <span class="fw-normal opacity-75">(Opsiyonel)</span></label>
+                                        <div class="pos-misc-field-wrap">
+                                            <input type="text" name="TaxNumber" id="createCompTaxNo" inputmode="numeric" pattern="^(\d{10,11})?$" title="Vergi No 10 hane, TC Kimlik No 11 hane rakam olmalıdır." class="form-control pos-misc-field-input font-monospace" maxlength="11" placeholder="10 veya 11 hane" />
+                                        </div>
+                                    </div>
+                                </div>
+
+                            <!-- Abonelik Tarih Aralığı & 15 Günlük Deneme Butonu -->
+                            <div class="p-3 rounded-3" style="background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.22);">
+                                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                    <label class="form-label small text-info fw-bold mb-0">
+                                        <i class="bi bi-calendar-range me-1"></i>Abonelik Tarih Aralığı *
+                                    </label>
+                                    <div class="d-flex align-items-center gap-1">
+                                        <input type="hidden" name="IsTrial" id="createCompIsTrial" value="false" />
+                                        <button type="button" id="createTrialBtn" class="dash-quick-btn q-amber py-1 px-2" style="font-size: 0.72rem;"
+                                                onclick="applyTrial15Days('createSubStart', 'createSubEnd', 'createSubDurationBadge', 'createCompIsTrial', this)">
+                                            <i class="bi bi-lightning-charge-fill"></i>
+                                            <span>Deneme (15 Gün)</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <small class="text-secondary d-block mb-1" style="font-size: 0.68rem;">Başlangıç Tarihi *</small>
+                                        <div class="pos-misc-field-wrap">
+                                            <input type="date" name="SubscriptionStartDate" id="createSubStart" class="form-control pos-misc-field-input" style="font-size: 0.82rem;" required />
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <small class="text-secondary d-block mb-1" style="font-size: 0.68rem;">Bitiş Tarihi *</small>
+                                        <div class="pos-misc-field-wrap">
+                                            <input type="date" name="SubscriptionEndDate" id="createSubEnd" class="form-control pos-misc-field-input" style="font-size: 0.82rem;" required />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="mt-2 d-flex align-items-center justify-content-between">
+                                    <span id="createSubDurationBadge" class="badge rounded-pill bg-secondary bg-opacity-25 text-secondary" style="font-size: 0.7rem;">
+                                        Tarih aralığı seçiniz veya Deneme (15 Gün) tıklayınız
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sağ Sütun: İlk CompanyAdmin Hesabı -->
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-4 h-100" style="background: rgba(139, 92, 246, 0.06); border: 1px solid rgba(167, 139, 250, 0.22);">
+                                <div class="small fw-bold text-warning text-uppercase mb-3">
+                                    <i class="bi bi-shield-check me-1"></i>2. İlk Mağaza Yöneticisi (CompanyAdmin)
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label small text-secondary fw-semibold mb-1">Yönetici Ad Soyad *</label>
+                                    <div class="pos-misc-field-wrap">
+                                        <span class="pos-misc-field-icon"><i class="bi bi-person-vcard"></i></span>
+                                        <input type="text" name="AdminFullName" class="form-control pos-misc-field-input" required minlength="3" maxlength="100" placeholder="Örn: Mehmet Demir" />
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label small text-secondary fw-semibold mb-1">Yönetici E-Posta Adresi *</label>
+                                    <div class="pos-misc-field-wrap">
+                                        <span class="pos-misc-field-icon"><i class="bi bi-envelope"></i></span>
+                                        <input type="email" name="AdminEmail" class="form-control pos-misc-field-input" required placeholder="mehmet@kadikoymarket.com" />
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label small text-secondary fw-semibold mb-1">Yönetici Telefonu *</label>
+                                    <div class="pos-misc-field-wrap">
+                                        <span class="pos-misc-field-icon"><i class="bi bi-telephone"></i></span>
+                                        <input type="tel" name="AdminPhone" id="createCompAdminPhone" inputmode="numeric"
+                                               class="form-control pos-misc-field-input font-monospace"
+                                               required maxlength="14"
+                                               pattern="^0\d{3}\s?\d{3}\s?\d{2}\s?\d{2}$"
+                                               placeholder="05XX XXX XX XX" />
+                                    </div>
+                                    <small id="createCompAdminPhoneHint" class="text-secondary d-block mt-1" style="font-size: 0.72rem;">
+                                        0 ile başlayan 11 haneli telefon numarası giriniz.
+                                    </small>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label small text-secondary fw-semibold mb-1">Yönetici Şifresi *</label>
+                                    <div class="pos-misc-field-wrap">
+                                        <span class="pos-misc-field-icon"><i class="bi bi-key-fill"></i></span>
+                                        <input type="password" name="AdminPassword" id="createCompAdminPass" class="form-control pos-misc-field-input pe-5" required minlength="6" pattern="^(?=.*[a-z])(?=.*\d).{6,}$" title="Şifre en az 6 karakter, 1 küçük harf ve 1 rakam içermelidir." placeholder="En az 6 karakter" />
+                                        <button type="button" class="btn btn-link text-secondary position-absolute end-0 top-50 translate-middle-y px-2 py-0 text-decoration-none"
+                                                style="z-index: 5;" onclick="toggleAdminPass('createCompAdminPass', this)">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                    </div>
+                                    <small class="text-secondary d-block mt-1" style="font-size: 0.72rem;">
+                                        En az 6 karakter, 1 küçük harf ve 1 rakam içermelidir.
+                                    </small>
+                                </div>
+
+                                <hr class="border-secondary border-opacity-25 my-3" />
+
+                                <div class="small fw-bold text-info text-uppercase mb-2">
+                                    <i class="bi bi-receipt-cutoff me-1"></i>3. Termal Fiş Dinamik Alanları
+                                </div>
+
+                                <div class="mb-2">
+                                    <label class="form-label small text-secondary fw-semibold mb-1">Fiş Üst Başlığı *</label>
+                                    <div class="pos-misc-field-wrap">
+                                        <span class="pos-misc-field-icon"><i class="bi bi-type-h1"></i></span>
+                                        <input type="text" name="ReceiptHeader" id="createCompReceiptHeader" class="form-control pos-misc-field-input" required minlength="2" maxlength="150" placeholder="Örn: YILDIZ MARKET - KADIKÖY" />
+                                    </div>
+                                </div>
+
+                                <div class="mb-2">
+                                    <label class="form-label small text-secondary fw-semibold mb-1">Fiş Alt Mesajı *</label>
+                                    <div class="pos-misc-field-wrap">
+                                        <span class="pos-misc-field-icon"><i class="bi bi-chat-quote"></i></span>
+                                        <input type="text" name="ReceiptFooter" id="createCompReceiptFooter" class="form-control pos-misc-field-input" required minlength="3" maxlength="250" value="Bizi tercih ettiğiniz için teşekkür ederiz." />
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label small text-secondary fw-semibold mb-1">Fiş Alt Bilgi Satırı *</label>
+                                    <div class="pos-misc-field-wrap">
+                                        <span class="pos-misc-field-icon"><i class="bi bi-info-square"></i></span>
+                                        <input type="text" name="ReceiptSubFooter" id="createCompReceiptSubFooter" class="form-control pos-misc-field-input" required minlength="3" maxlength="200" value="MALİ DEĞERİ YOKTUR - BİLGİ FİŞİDİR" />
+                                    </div>
+                                </div>
+
+                                <!-- Canlı 80mm Fiş Önizleme -->
+                                <div class="p-2 px-3 rounded-3 text-center font-monospace" style="background: #f8fafc; color: #0f172a; border: 1px dashed #94a3b8; font-size: 0.7rem; line-height: 1.4;">
+                                    <div id="rcpPrevHeader" class="fw-bold" style="font-size: 0.85rem; color: #0f172a;">MAĞAZA ADI</div>
+                                    <div id="rcpPrevAddress" class="text-truncate" style="color: #1e293b;">Açık Adres · İlçe / İl</div>
+                                    <div id="rcpPrevMeta" class="text-truncate" style="font-size: 0.65rem; color: #475569;">Tel: 0XXX XXX XX XX</div>
+                                    <div class="my-1" style="border-top: 1px dashed #94a3b8;"></div>
+                                    <div id="rcpPrevFooter" class="fw-semibold" style="font-size: 0.66rem; color: #0f172a;">BİZİ TERCİH ETTİĞİNİZ İÇİN TEŞEKKÜR EDERİZ.</div>
+                                    <div id="rcpPrevSubFooter" style="font-size: 0.62rem; color: #334155;">MALİ DEĞERİ YOKTUR - BİLGİ FİŞİDİR</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-3 mt-3 border-top border-secondary border-opacity-25">
+                        <button type="button" class="btn-shelf-close" data-bs-dismiss="modal">
+                            <i class="bi bi-x-lg"></i>
+                            <span>Vazgeç</span>
+                        </button>
+                        <button type="submit" class="btn-form-submit px-4 py-2">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <span>Mağazayı &amp; Yöneticiyi Oluştur</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 2: Mağaza Düzenle -->
+<div class="modal fade" id="editCompanyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 540px;">
+        <div class="modal-content qs-modal-card pos-misc-card">
+            <div class="modal-header qs-modal-header pos-misc-header py-3 px-3 w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="pos-misc-header-icon"><i class="bi bi-pencil-square"></i></div>
+                    <div>
+                        <h6 class="modal-title fw-bold text-white mb-0">Mağaza Bilgilerini Düzenle</h6>
+                        <small class="text-secondary" style="font-size: 0.74rem;">Kurumsal bilgiler, abonelik ve aktiflik durumu</small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn" data-bs-dismiss="modal" title="Kapat">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <form asp-area="Admin" asp-controller="Companies" asp-action="Edit" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" id="editCompId" />
+                <div class="modal-body p-4">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-7">
+                            <label class="form-label small text-secondary fw-semibold mb-1">Mağaza Adı *</label>
+                            <div class="pos-misc-field-wrap">
+                                <span class="pos-misc-field-icon"><i class="bi bi-shop"></i></span>
+                                <input type="text" name="Name" id="editCompName" class="form-control pos-misc-field-input" required maxlength="150" />
+                            </div>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small text-secondary fw-semibold mb-1 d-flex align-items-center justify-content-between">
+                                <span>Mağaza Kodu</span>
+                                <span class="badge bg-info bg-opacity-25 text-info" style="font-size: 0.62rem;">Sabit</span>
+                            </label>
+                            <div class="pos-misc-field-wrap">
+                                <span class="pos-misc-field-icon"><i class="bi bi-hash"></i></span>
+                                <input type="text" name="Code" id="editCompCode" class="form-control pos-misc-field-input font-monospace text-uppercase text-info" readonly />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">Mağaza Telefonu *</label>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-telephone"></i></span>
+                            <input type="tel" name="Phone" id="editCompPhone" inputmode="numeric"
+                                   class="form-control pos-misc-field-input font-monospace"
+                                   required maxlength="14"
+                                   pattern="^0\d{3}\s?\d{3}\s?\d{2}\s?\d{2}$"
+                                   placeholder="0212 XXX XX XX" />
+                        </div>
+                        <small id="editCompPhoneHint" class="text-secondary d-block mt-1" style="font-size: 0.72rem;">
+                            0 ile başlayan 11 haneli telefon numarası giriniz.
+                        </small>
+                    </div>
+
+                    <div class="p-3 rounded-3 mb-3" style="background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.22);">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                            <label class="form-label small text-info fw-bold mb-0">
+                                <i class="bi bi-calendar-range me-1"></i>Abonelik Tarih Aralığı
+                            </label>
+                            <div class="d-flex align-items-center gap-1">
+                                <input type="hidden" name="IsTrial" id="editCompIsTrial" value="false" />
+                                <button type="button" id="editTrialBtn" class="dash-quick-btn q-amber py-1 px-2" style="font-size: 0.72rem;"
+                                        onclick="applyTrial15Days('editCompSubStart', 'editCompSubEnd', 'editSubDurationBadge', 'editCompIsTrial', this)">
+                                    <i class="bi bi-lightning-charge-fill"></i>
+                                    <span>Deneme (15 Gün)</span>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-link text-secondary p-0 px-1 text-decoration-none" style="font-size: 0.72rem;"
+                                        onclick="clearSubRange('editCompSubStart', 'editCompSubEnd', 'editSubDurationBadge', 'editTrialBtn', 'editCompIsTrial')">
+                                    Sıfırla
+                                </button>
+                            </div>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <small class="text-secondary d-block mb-1" style="font-size: 0.68rem;">Başlangıç Tarihi</small>
+                                <div class="pos-misc-field-wrap">
+                                    <input type="date" name="SubscriptionStartDate" id="editCompSubStart" class="form-control pos-misc-field-input" style="font-size: 0.82rem;" />
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <small class="text-secondary d-block mb-1" style="font-size: 0.68rem;">Bitiş Tarihi</small>
+                                <div class="pos-misc-field-wrap">
+                                    <input type="date" name="SubscriptionEndDate" id="editCompSubEnd" class="form-control pos-misc-field-input" style="font-size: 0.82rem;" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-2">
+                            <span id="editSubDurationBadge" class="badge rounded-pill bg-secondary bg-opacity-25 text-secondary" style="font-size: 0.7rem;">
+                                Süresiz abonelik (tarih boş)
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small text-secondary fw-semibold mb-1">İl</label>
+                            <select name="City" id="editCompCity" placeholder="İl seçiniz..." autocomplete="off">
+                                <option value="">İl seçiniz...</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small text-secondary fw-semibold mb-1">İlçe</label>
+                            <select name="District" id="editCompDistrict" placeholder="Önce il seçin..." autocomplete="off" disabled>
+                                <option value="">Önce il seçin...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">Mahalle &amp; Açık Adres</label>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-geo-alt"></i></span>
+                            <input type="text" name="Address" id="editCompAddress" class="form-control pos-misc-field-input" maxlength="300" placeholder="Mahalle, Cadde / Sokak, Bina No..." />
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small text-secondary fw-semibold mb-1">Vergi Dairesi</label>
+                            <div class="pos-misc-field-wrap">
+                                <input type="text" name="TaxOffice" id="editCompTaxOffice" class="form-control pos-misc-field-input" maxlength="100" />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-secondary fw-semibold mb-1">Vergi No</label>
+                            <div class="pos-misc-field-wrap">
+                                <input type="text" name="TaxNumber" id="editCompTaxNo" class="form-control pos-misc-field-input font-monospace" maxlength="30" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small text-secondary fw-semibold mb-1">Fiş Üst Başlığı</label>
+                        <div class="pos-misc-field-wrap">
+                            <input type="text" name="ReceiptHeader" id="editCompHeader" class="form-control pos-misc-field-input" maxlength="150" />
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small text-secondary fw-semibold mb-1">Fiş Alt Mesajı</label>
+                        <div class="pos-misc-field-wrap">
+                            <input type="text" name="ReceiptFooter" id="editCompFooter" class="form-control pos-misc-field-input" maxlength="250" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">Fiş Alt Bilgi Satırı</label>
+                        <div class="pos-misc-field-wrap">
+                            <input type="text" name="ReceiptSubFooter" id="editCompSubFooter" class="form-control pos-misc-field-input" maxlength="200" />
+                        </div>
+                    </div>
+
+                    <div class="form-check form-switch mb-3 ps-5">
+                        <input class="form-check-input" type="checkbox" role="switch" id="editCompIsActive" name="IsActive" value="true" />
+                        <input type="hidden" name="IsActive" value="false" />
+                        <label class="form-check-label text-white small fw-semibold" for="editCompIsActive">Mağaza Aktif (Kullanıcılar giriş yapabilir)</label>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-2 border-top border-secondary border-opacity-25">
+                        <button type="button" class="btn-shelf-close" data-bs-dismiss="modal">
+                            <i class="bi bi-x-lg"></i>
+                            <span>Vazgeç</span>
+                        </button>
+                        <button type="submit" class="btn-form-submit px-4 py-2">
+                            <i class="bi bi-save2-fill"></i>
+                            <span>Değişiklikleri Kaydet</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 3: Mağaza Durum Değiştirme Onay Modalı -->
+<div class="modal fade" id="toggleCompanyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+        <div class="modal-content qs-modal-card pos-misc-card">
+            <div class="modal-header qs-modal-header pos-misc-header py-3 px-3 w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div id="toggleCompIconWrap" class="pos-misc-header-icon">
+                        <i id="toggleCompIcon" class="bi bi-slash-circle-fill"></i>
+                    </div>
+                    <div>
+                        <h6 id="toggleCompTitle" class="modal-title fw-bold text-white mb-0">Mağazayı Pasife Al</h6>
+                        <small class="text-secondary" style="font-size: 0.74rem;">Mağaza erişim kontrolü</small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn" data-bs-dismiss="modal" title="Kapat">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <form asp-area="Admin" asp-controller="Companies" asp-action="ToggleStatus" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="toggleCompId" />
+                <div class="modal-body p-4">
+                    <div class="p-3 rounded-3 mb-3" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.16);">
+                        <div id="toggleCompName" class="fw-bold text-white">-</div>
+                        <small id="toggleCompCode" class="text-secondary font-monospace">-</small>
+                    </div>
+
+                    <div id="toggleCompAlertBox" class="p-3 rounded-3 small mb-4">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                        <span id="toggleCompMsg">-</span>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-2 border-top border-secondary border-opacity-25">
+                        <button type="button" class="btn-shelf-close" data-bs-dismiss="modal">
+                            <i class="bi bi-x-lg"></i>
+                            <span>Vazgeç</span>
+                        </button>
+                        <button type="submit" id="toggleCompSubmitBtn" class="btn-form-submit px-4 py-2">
+                            <i id="toggleCompSubmitIcon" class="bi bi-slash-circle-fill"></i>
+                            <span id="toggleCompSubmitText">Pasife Al</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let trLocationsCache = [];
+        let createCityTs = null, createDistrictTs = null;
+        let editCityTs = null, editDistrictTs = null;
+
+        async function ensureTrLocationsLoaded() {
+            if (trLocationsCache.length > 0) return trLocationsCache;
+            try {
+                const res = await fetch('/data/tr-il-ilce.json');
+                if (res.ok) {
+                    trLocationsCache = await res.json();
+                }
+            } catch (e) {
+                console.error('İl/İlçe verisi yüklenemedi:', e);
+            }
+            return trLocationsCache;
+        }
+
+        function initCityDistrictPair(citySelectId, districtSelectId) {
+            const cityEl = document.getElementById(citySelectId);
+            const distEl = document.getElementById(districtSelectId);
+            if (!cityEl || !distEl) return { cityTs: null, distTs: null };
+
+            const cityOptions = trLocationsCache.map(p => ({ value: p.name, text: p.name }));
+
+            const distTs = new TomSelect(distEl, {
+                dropdownParent: 'body',
+                create: false,
+                allowEmptyOption: false,
+                placeholder: 'Önce il seçin...',
+                options: [],
+                maxOptions: 100,
+                onItemAdd: function () {
+                    this.setTextboxValue('');
+                    this.blur();
+                }
+            });
+            distTs.disable();
+
+            const cityTs = new TomSelect(cityEl, {
+                dropdownParent: 'body',
+                create: false,
+                allowEmptyOption: false,
+                placeholder: 'İl seçiniz...',
+                options: cityOptions,
+                maxOptions: 100,
+                onItemAdd: function () {
+                    this.setTextboxValue('');
+                    this.blur();
+                },
+                onChange: function (selectedCity) {
+                    distTs.clear(true);
+                    distTs.clearOptions();
+                    if (!selectedCity) {
+                        distTs.disable();
+                        return;
+                    }
+                    const found = trLocationsCache.find(p => p.name === selectedCity);
+                    if (found && Array.isArray(found.districts)) {
+                        found.districts.forEach(d => distTs.addOption({ value: d, text: d }));
+                        distTs.enable();
+                        distTs.refreshOptions(false);
+                    } else {
+                        distTs.disable();
+                    }
+                }
+            });
+
+            return { cityTs, distTs };
+        }
+
+        function openEditCompanyModal(btn) {
+            document.getElementById('editCompId').value = btn.dataset.id || '';
+            document.getElementById('editCompName').value = btn.dataset.name || '';
+            document.getElementById('editCompCode').value = btn.dataset.code || '';
+            const editPhone = document.getElementById('editCompPhone');
+            editPhone.value = btn.dataset.phone || '';
+            editPhone.dispatchEvent(new Event('input'));
+            document.getElementById('editCompAddress').value = btn.dataset.address || '';
+            document.getElementById('editCompTaxNo').value = btn.dataset.taxno || '';
+            document.getElementById('editCompTaxOffice').value = btn.dataset.taxoffice || '';
+            document.getElementById('editCompHeader').value = btn.dataset.header || '';
+            document.getElementById('editCompFooter').value = btn.dataset.footer || '';
+            document.getElementById('editCompSubFooter').value = btn.dataset.subfooter || '';
+            document.getElementById('editCompSubStart').value = btn.dataset.substart || '';
+            document.getElementById('editCompSubEnd').value = btn.dataset.subend || '';
+            const isTrialSaved = btn.dataset.istrial === 'true';
+            document.getElementById('editCompIsTrial').value = isTrialSaved ? 'true' : 'false';
+            const editTrialBtn = document.getElementById('editTrialBtn');
+            if (editTrialBtn) editTrialBtn.style.boxShadow = isTrialSaved ? '0 0 0 2px rgba(251, 191, 36, 0.55)' : '';
+            updateSubRangeBadge('editCompSubStart', 'editCompSubEnd', 'editSubDurationBadge', isTrialSaved);
+            document.getElementById('editCompIsActive').checked = btn.dataset.active === 'true';
+
+            const savedCity = btn.dataset.city || '';
+            const savedDistrict = btn.dataset.district || '';
+            if (editCityTs && editDistrictTs) {
+                editCityTs.setValue(savedCity, false);
+                if (savedDistrict) {
+                    editDistrictTs.setValue(savedDistrict, true);
+                }
+            }
+
+            new bootstrap.Modal(document.getElementById('editCompanyModal')).show();
+        }
+
+        function formatDateYmd(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function applyTrial15Days(startId, endId, badgeId, trialHiddenId, btn) {
+            const startEl = document.getElementById(startId);
+            const endEl = document.getElementById(endId);
+            const today = new Date();
+            const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 15);
+            startEl.value = formatDateYmd(today);
+            endEl.value = formatDateYmd(end);
+            endEl.min = startEl.value;
+            const trialHidden = document.getElementById(trialHiddenId);
+            if (trialHidden) trialHidden.value = 'true';
+            updateSubRangeBadge(startId, endId, badgeId, true);
+            if (btn) {
+                btn.style.boxShadow = '0 0 0 2px rgba(251, 191, 36, 0.55)';
+            }
+        }
+
+        function clearSubRange(startId, endId, badgeId, trialBtnId, trialHiddenId) {
+            document.getElementById(startId).value = '';
+            const endEl = document.getElementById(endId);
+            endEl.value = '';
+            endEl.min = '';
+            const tBtn = document.getElementById(trialBtnId);
+            if (tBtn) tBtn.style.boxShadow = '';
+            const trialHidden = document.getElementById(trialHiddenId);
+            if (trialHidden) trialHidden.value = 'false';
+            updateSubRangeBadge(startId, endId, badgeId, false);
+        }
+
+        function updateSubRangeBadge(startId, endId, badgeId, isTrial = false) {
+            const startEl = document.getElementById(startId);
+            const endEl = document.getElementById(endId);
+            const badge = document.getElementById(badgeId);
+            if (!startEl || !endEl || !badge) return;
+
+            if (startEl.value) {
+                endEl.min = startEl.value;
+            }
+
+            if (!endEl.value) {
+                badge.className = 'badge rounded-pill bg-secondary bg-opacity-25 text-secondary';
+                badge.textContent = 'Süresiz abonelik (tarih boş)';
+                endEl.setCustomValidity('');
+                return;
+            }
+
+            const startDate = startEl.value ? new Date(startEl.value + 'T00:00:00') : new Date(new Date().setHours(0, 0, 0, 0));
+            const endDate = new Date(endEl.value + 'T00:00:00');
+            const diffDays = Math.round((endDate - startDate) / (1000 * 60 * 60 * 24));
+
+            if (diffDays < 0) {
+                badge.className = 'badge rounded-pill bg-danger bg-opacity-25 text-danger';
+                badge.textContent = 'Bitiş tarihi başlangıçtan önce olamaz!';
+                endEl.setCustomValidity('Bitiş tarihi başlangıç tarihinden önce olamaz.');
+            } else if (isTrial) {
+                badge.className = 'badge rounded-pill bg-warning bg-opacity-25 text-warning';
+                badge.textContent = `15 Günlük Deneme Süresi (${startEl.value} → ${endEl.value})`;
+                endEl.setCustomValidity('');
+            } else {
+                badge.className = 'badge rounded-pill bg-success bg-opacity-25 text-success';
+                badge.textContent = `Seçili süre: ${diffDays} gün`;
+                endEl.setCustomValidity('');
+            }
+        }
+
+        function generateAutoCompanyCode(name) {
+            const trMap = { 'ç': 'C', 'Ç': 'C', 'ğ': 'G', 'Ğ': 'G', 'ı': 'I', 'İ': 'I', 'ö': 'O', 'Ö': 'O', 'ş': 'S', 'Ş': 'S', 'ü': 'U', 'Ü': 'U' };
+            const cleaned = (name || '')
+                .split('')
+                .map(c => trMap[c] || c.toUpperCase())
+                .join('')
+                .replace(/[^A-Z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '')
+                .slice(0, 28)
+                .replace(/-+$/, '');
+            return cleaned ? `${cleaned}-01` : '';
+        }
+
+        function openToggleCompanyModal(btn) {
+            const isCurrentlyActive = btn.dataset.active === 'true';
+            document.getElementById('toggleCompId').value = btn.dataset.id || '';
+            document.getElementById('toggleCompName').textContent = btn.dataset.name || '';
+            document.getElementById('toggleCompCode').textContent = btn.dataset.code || '';
+
+            const iconWrap = document.getElementById('toggleCompIconWrap');
+            const icon = document.getElementById('toggleCompIcon');
+            const title = document.getElementById('toggleCompTitle');
+            const alertBox = document.getElementById('toggleCompAlertBox');
+            const msg = document.getElementById('toggleCompMsg');
+            const submitBtn = document.getElementById('toggleCompSubmitBtn');
+            const submitIcon = document.getElementById('toggleCompSubmitIcon');
+            const submitText = document.getElementById('toggleCompSubmitText');
+
+            if (isCurrentlyActive) {
+                title.textContent = 'Mağazayı Pasife Al';
+                icon.className = 'bi bi-slash-circle-fill';
+                iconWrap.style.background = 'rgba(239, 68, 68, 0.16)';
+                iconWrap.style.borderColor = 'rgba(239, 68, 68, 0.35)';
+                iconWrap.style.color = '#f87171';
+                alertBox.style.background = 'rgba(239, 68, 68, 0.08)';
+                alertBox.style.border = '1px solid rgba(239, 68, 68, 0.28)';
+                alertBox.style.color = '#fca5a5';
+                msg.innerHTML = 'Bu mağazayı <strong>pasife almak</strong> istediğinize emin misiniz? Mağazaya bağlı tüm yönetici ve kasiyerlerin açık oturumları anında kapatılacaktır.';
+                submitBtn.style.background = 'linear-gradient(135deg, #ef4444, #dc2626)';
+                submitBtn.style.boxShadow = '0 6px 18px rgba(239, 68, 68, 0.35)';
+                submitIcon.className = 'bi bi-slash-circle-fill';
+                submitText.textContent = 'Evet, Pasife Al';
+            } else {
+                title.textContent = 'Mağazayı Aktif Et';
+                icon.className = 'bi bi-check-circle-fill';
+                iconWrap.style.background = 'rgba(16, 185, 129, 0.16)';
+                iconWrap.style.borderColor = 'rgba(16, 185, 129, 0.35)';
+                iconWrap.style.color = '#34d399';
+                alertBox.style.background = 'rgba(16, 185, 129, 0.08)';
+                alertBox.style.border = '1px solid rgba(16, 185, 129, 0.28)';
+                alertBox.style.color = '#6ee7b7';
+                msg.innerHTML = 'Bu mağazayı tekrar <strong>aktif etmek</strong> istediğinize emin misiniz? Mağaza kullanıcıları yeniden giriş yapabilecektir.';
+                submitBtn.style.background = '';
+                submitBtn.style.boxShadow = '';
+                submitIcon.className = 'bi bi-check-circle-fill';
+                submitText.textContent = 'Evet, Aktif Et';
+            }
+
+            new bootstrap.Modal(document.getElementById('toggleCompanyModal')).show();
+        }
+
+        function toggleAdminPass(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            const isPass = input.type === 'password';
+            input.type = isPass ? 'text' : 'password';
+            btn.innerHTML = isPass ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+        }
+
+        (async function () {
+            const statusFilterEl = document.getElementById('companyStatusFilterSelect');
+            if (statusFilterEl) {
+                new TomSelect(statusFilterEl, {
+                    dropdownParent: 'body',
+                    create: false,
+                    controlInput: null,
+                    allowEmptyOption: false
+                });
+            }
+
+            await ensureTrLocationsLoaded();
+            const createPair = initCityDistrictPair('createCompCity', 'createCompDistrict');
+            createCityTs = createPair.cityTs;
+            createDistrictTs = createPair.distTs;
+
+            const editPair = initCityDistrictPair('editCompCity', 'editCompDistrict');
+            editCityTs = editPair.cityTs;
+            editDistrictTs = editPair.distTs;
+
+            function bindTrPhoneInput(inputId, hintId) {
+                const phoneInput = document.getElementById(inputId);
+                const phoneHint = document.getElementById(hintId);
+                if (!phoneInput) return;
+
+                phoneInput.addEventListener('input', function () {
+                    let digits = (phoneInput.value || '').replace(/\D/g, '').slice(0, 11);
+                    if (digits.length > 0 && digits[0] !== '0') digits = ('0' + digits).slice(0, 11);
+                    const parts = [];
+                    if (digits.length > 0) parts.push(digits.slice(0, 4));
+                    if (digits.length > 4) parts.push(digits.slice(4, 7));
+                    if (digits.length > 7) parts.push(digits.slice(7, 9));
+                    if (digits.length > 9) parts.push(digits.slice(9, 11));
+                    phoneInput.value = parts.join(' ');
+
+                    if (digits.length === 0) {
+                        phoneInput.setCustomValidity('Telefon numarası zorunludur.');
+                        if (phoneHint) {
+                            phoneHint.className = 'text-secondary d-block mt-1';
+                            phoneHint.textContent = '0 ile başlayan 11 hane';
+                        }
+                    } else if (digits.length < 11) {
+                        phoneInput.setCustomValidity('0 ile başlayan 11 haneli telefon numarası giriniz.');
+                        if (phoneHint) {
+                            phoneHint.className = 'text-warning d-block mt-1';
+                            phoneHint.textContent = `Eksik (${digits.length}/11 hane)`;
+                        }
+                    } else {
+                        phoneInput.setCustomValidity('');
+                        if (phoneHint) {
+                            phoneHint.className = 'text-success d-block mt-1';
+                            phoneHint.textContent = 'Geçerli telefon numarası.';
+                        }
+                    }
+                });
+            }
+
+            bindTrPhoneInput('createCompStorePhone', 'createCompStorePhoneHint');
+            bindTrPhoneInput('createCompAdminPhone', 'createCompAdminPhoneHint');
+            bindTrPhoneInput('editCompPhone', 'editCompPhoneHint');
+
+            // Mağaza adı yazıldıkça Mağaza Kodunu ve (elle değiştirilmediyse) Fiş Üst Başlığını otomatik üret
+            const nameInput = document.getElementById('createCompNameInput');
+            const codeInput = document.getElementById('createCompCodeInput');
+            const rcpHeaderInput = document.getElementById('createCompReceiptHeader');
+            let rcpHeaderTouched = false;
+
+            function updateLiveReceiptPreview() {
+                const headerVal = (rcpHeaderInput?.value || nameInput?.value || 'MAĞAZA ADI').trim().toLocaleUpperCase('tr-TR');
+                const addrVal = (document.getElementById('createCompAddressInput')?.value || '').trim();
+                const cityVal = createCityTs ? createCityTs.getValue() : '';
+                const distVal = createDistrictTs ? createDistrictTs.getValue() : '';
+                const phoneVal = (document.getElementById('createCompStorePhone')?.value || '').trim();
+                const taxOffVal = (document.getElementById('createCompTaxOfficeInput')?.value || '').trim();
+                const taxNoVal = (document.getElementById('createCompTaxNo')?.value || '').trim();
+                const footerVal = (document.getElementById('createCompReceiptFooter')?.value || '').trim().toLocaleUpperCase('tr-TR');
+                const subFooterVal = (document.getElementById('createCompReceiptSubFooter')?.value || '').trim().toLocaleUpperCase('tr-TR');
+
+                const addrParts = [];
+                if (addrVal) addrParts.push(addrVal);
+                const cityDist = [distVal, cityVal].filter(Boolean).join(' / ');
+                if (cityDist) addrParts.push(cityDist);
+
+                const metaParts = [];
+                if (phoneVal) metaParts.push('Tel: ' + phoneVal);
+                if (taxOffVal) metaParts.push('V.D: ' + taxOffVal);
+                if (taxNoVal) metaParts.push('V.N: ' + taxNoVal);
+
+                const elH = document.getElementById('rcpPrevHeader');
+                const elA = document.getElementById('rcpPrevAddress');
+                const elM = document.getElementById('rcpPrevMeta');
+                const elF = document.getElementById('rcpPrevFooter');
+                const elS = document.getElementById('rcpPrevSubFooter');
+                if (elH) elH.textContent = headerVal || 'MAĞAZA ADI';
+                if (elA) elA.textContent = addrParts.length ? addrParts.join(' · ') : 'Açık Adres · İlçe / İl';
+                if (elM) elM.textContent = metaParts.length ? metaParts.join(' · ') : 'Tel: 0XXX XXX XX XX';
+                if (elF) elF.textContent = footerVal || 'BİZİ TERCİH ETTİĞİNİZ İÇİN TEŞEKKÜR EDERİZ.';
+                if (elS) elS.textContent = subFooterVal || 'MALİ DEĞERİ YOKTUR - BİLGİ FİŞİDİR';
+            }
+
+            if (rcpHeaderInput) {
+                rcpHeaderInput.addEventListener('input', () => {
+                    rcpHeaderTouched = rcpHeaderInput.value.trim().length > 0;
+                    updateLiveReceiptPreview();
+                });
+            }
+
+            if (nameInput && codeInput) {
+                nameInput.addEventListener('input', function () {
+                    codeInput.value = generateAutoCompanyCode(nameInput.value);
+                    if (rcpHeaderInput && !rcpHeaderTouched) {
+                        rcpHeaderInput.value = nameInput.value.trim().toLocaleUpperCase('tr-TR');
+                    }
+                    updateLiveReceiptPreview();
+                });
+            }
+
+            ['createCompAddressInput', 'createCompStorePhone', 'createCompTaxOfficeInput', 'createCompTaxNo', 'createCompReceiptFooter', 'createCompReceiptSubFooter'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('input', updateLiveReceiptPreview);
+            });
+            if (createCityTs) createCityTs.on('change', updateLiveReceiptPreview);
+            if (createDistrictTs) createDistrictTs.on('change', updateLiveReceiptPreview);
+            updateLiveReceiptPreview();
+
+            // Abonelik tarih aralığı canlı dinleyicileri (manuel tarih seçilince Deneme modu kapanır)
+            ['createSubStart', 'createSubEnd'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('change', () => {
+                    const tBtn = document.getElementById('createTrialBtn');
+                    if (tBtn) tBtn.style.boxShadow = '';
+                    const tHid = document.getElementById('createCompIsTrial');
+                    if (tHid) tHid.value = 'false';
+                    updateSubRangeBadge('createSubStart', 'createSubEnd', 'createSubDurationBadge', false);
+                });
+            });
+            ['editCompSubStart', 'editCompSubEnd'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('change', () => {
+                    const tBtn = document.getElementById('editTrialBtn');
+                    if (tBtn) tBtn.style.boxShadow = '';
+                    const tHid = document.getElementById('editCompIsTrial');
+                    if (tHid) tHid.value = 'false';
+                    updateSubRangeBadge('editCompSubStart', 'editCompSubEnd', 'editSubDurationBadge', false);
+                });
+            });
+
+            // Vergi / TC No sadece rakam filtresi (opsiyonel, doldurulursa 10-11 hane)
+            const taxNoInput = document.getElementById('createCompTaxNo');
+            if (taxNoInput) {
+                taxNoInput.addEventListener('input', function () {
+                    taxNoInput.value = (taxNoInput.value || '').replace(/\D/g, '').slice(0, 11);
+                    if (taxNoInput.value.length > 0 && taxNoInput.value.length < 10) {
+                        taxNoInput.setCustomValidity('Vergi No 10 hane, TC Kimlik No 11 hane olmalıdır.');
+                    } else {
+                        taxNoInput.setCustomValidity('');
+                    }
+                });
+            }
+
+            // Yeni Mağaza formu gönderilmeden önce TomSelect İl/İlçe ve tarih aralığı kontrolü
+            const createForm = document.getElementById('createCompanyForm');
+            const createAlert = document.getElementById('createCompanyFormAlert');
+            if (createForm) {
+                createForm.addEventListener('submit', function (e) {
+                    const errors = [];
+                    const cityVal = createCityTs ? createCityTs.getValue() : '';
+                    const distVal = createDistrictTs ? createDistrictTs.getValue() : '';
+                    const startVal = document.getElementById('createSubStart')?.value || '';
+                    const endVal = document.getElementById('createSubEnd')?.value || '';
+
+                    if (!cityVal) {
+                        errors.push('Lütfen İl seçiniz.');
+                        if (createCityTs) createCityTs.control.style.borderColor = '#ef4444';
+                    } else if (createCityTs) {
+                        createCityTs.control.style.borderColor = '';
+                    }
+
+                    if (!distVal) {
+                        errors.push('Lütfen İlçe seçiniz.');
+                        if (createDistrictTs) createDistrictTs.control.style.borderColor = '#ef4444';
+                    } else if (createDistrictTs) {
+                        createDistrictTs.control.style.borderColor = '';
+                    }
+
+                    if (!startVal || !endVal) {
+                        errors.push('Abonelik başlangıç ve bitiş tarihlerini seçiniz (veya Deneme 15 Gün butonuna tıklayınız).');
+                    } else if (endVal < startVal) {
+                        errors.push('Abonelik bitiş tarihi başlangıç tarihinden önce olamaz.');
+                    }
+
+                    if (errors.length > 0) {
+                        e.preventDefault();
+                        if (createAlert) {
+                            createAlert.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>' + errors.join(' ');
+                            createAlert.classList.remove('d-none');
+                        }
+                        return false;
+                    }
+
+                    if (createAlert) createAlert.classList.add('d-none');
+                });
+            }
+
+            @if (openCreateModal)
+            {
+                <text>
+                new bootstrap.Modal(document.getElementById('createCompanyModal')).show();
+                </text>
+            }
+        })();
+    </script>
+}

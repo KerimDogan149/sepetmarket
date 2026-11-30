@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using SepetMarket.Constants;
 using SepetMarket.Models.Entities;
 using SepetMarket.Models.Enums;
 
@@ -7,12 +8,9 @@ namespace SepetMarket.Data;
 
 public static class DbSeeder
 {
-    public const string RoleAdmin = "Admin";
-    public const string RoleCashier = "Cashier";
-
     public static async Task SeedAsync(IServiceProvider serviceProvider)
     {
-        using var scope = serviceProvider.CreateScope();
+        await using var scope = serviceProvider.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
@@ -20,8 +18,26 @@ public static class DbSeeder
         // Veritabanı yoksa oluştur ve bekleyen Migration'ları uygula
         await context.Database.MigrateAsync();
 
-        // 1. Rolleri Oluştur (Admin ve Cashier)
-        string[] roles = [RoleAdmin, RoleCashier];
+        // 1. Varsayılan Merkez Mağazayı (Company Id = 1) Garantile
+        var defaultCompany = await context.Companies.OrderBy(c => c.Id).FirstOrDefaultAsync();
+        if (defaultCompany == null)
+        {
+            defaultCompany = new Company
+            {
+                Name = "Merkez Mağaza",
+                Code = "MERKEZ-01",
+                Phone = "0212 000 00 00",
+                Address = "Merkez Şube",
+                ReceiptFooter = "Bizi tercih ettiğiniz için teşekkür ederiz.",
+                IsActive = true,
+                CreatedAt = DateTime.Now
+            };
+            context.Companies.Add(defaultCompany);
+            await context.SaveChangesAsync();
+        }
+
+        // 2. Rolleri Oluştur (SystemOwner, SuperAdmin, CompanyAdmin, Cashier)
+        string[] roles = [AppRoles.SystemOwner, AppRoles.SuperAdmin, AppRoles.CompanyAdmin, AppRoles.Cashier];
         foreach (var role in roles)
         {
             if (!await roleManager.RoleExistsAsync(role))
@@ -30,7 +46,80 @@ public static class DbSeeder
             }
         }
 
-        // 2. Varsayılan Admin Kullanıcısını Oluştur
+        // Eski "Admin" rolündeki kullanıcıları otomatik olarak "CompanyAdmin" rolüne taşı
+        const string legacyAdminRole = "Admin";
+        if (await roleManager.RoleExistsAsync(legacyAdminRole))
+        {
+            var legacyAdmins = await userManager.GetUsersInRoleAsync(legacyAdminRole);
+            foreach (var legacyUser in legacyAdmins)
+            {
+                if (!await userManager.IsInRoleAsync(legacyUser, AppRoles.CompanyAdmin))
+                {
+                    await userManager.AddToRoleAsync(legacyUser, AppRoles.CompanyAdmin);
+                }
+                await userManager.RemoveFromRoleAsync(legacyUser, legacyAdminRole);
+            }
+
+            var oldRoleEntity = await roleManager.FindByNameAsync(legacyAdminRole);
+            if (oldRoleEntity != null)
+            {
+                await roleManager.DeleteAsync(oldRoleEntity);
+            }
+        }
+
+        // 3. Sistem Kurucusu (SystemOwner) Kullanıcısını Oluştur
+        var ownerEmail = "owner@sepetmarket.com";
+        var ownerUser = await userManager.FindByEmailAsync(ownerEmail);
+        if (ownerUser == null)
+        {
+            ownerUser = new AppUser
+            {
+                UserName = ownerEmail,
+                Email = ownerEmail,
+                FullName = "Sistem Kurucusu (SystemOwner)",
+                EmailConfirmed = true,
+                CompanyId = null,
+                IsActive = true
+            };
+
+            var result = await userManager.CreateAsync(ownerUser, "Owner123!");
+            if (result.Succeeded)
+            {
+                await userManager.AddToRoleAsync(ownerUser, AppRoles.SystemOwner);
+            }
+        }
+        else if (!await userManager.IsInRoleAsync(ownerUser, AppRoles.SystemOwner))
+        {
+            await userManager.AddToRoleAsync(ownerUser, AppRoles.SystemOwner);
+        }
+
+        // 3b. Platform Yöneticisi / Ortak (SuperAdmin) Kullanıcısını Oluştur
+        var superAdminEmail = "superadmin@sepetmarket.com";
+        var superAdminUser = await userManager.FindByEmailAsync(superAdminEmail);
+        if (superAdminUser == null)
+        {
+            superAdminUser = new AppUser
+            {
+                UserName = superAdminEmail,
+                Email = superAdminEmail,
+                FullName = "SuperAdmin",
+                EmailConfirmed = true,
+                CompanyId = null,
+                IsActive = true
+            };
+
+            var result = await userManager.CreateAsync(superAdminUser, "SuperAdmin123!");
+            if (result.Succeeded)
+            {
+                await userManager.AddToRoleAsync(superAdminUser, AppRoles.SuperAdmin);
+            }
+        }
+        else if (!await userManager.IsInRoleAsync(superAdminUser, AppRoles.SuperAdmin))
+        {
+            await userManager.AddToRoleAsync(superAdminUser, AppRoles.SuperAdmin);
+        }
+
+        // 4. Varsayılan Mağaza Yöneticisi (CompanyAdmin) Kullanıcısını Oluştur
         var adminEmail = "admin@sepetmarket.com";
         var adminUser = await userManager.FindByEmailAsync(adminEmail);
         if (adminUser == null)
@@ -39,20 +128,32 @@ public static class DbSeeder
             {
                 UserName = adminEmail,
                 Email = adminEmail,
-                FullName = "Mağaza Yöneticisi (Admin)",
+                FullName = "Mağaza Yöneticisi (CompanyAdmin)",
                 EmailConfirmed = true,
-                StoreId = 1,
+                CompanyId = defaultCompany.Id,
                 IsActive = true
             };
 
             var result = await userManager.CreateAsync(adminUser, "Admin123!");
             if (result.Succeeded)
             {
-                await userManager.AddToRoleAsync(adminUser, RoleAdmin);
+                await userManager.AddToRoleAsync(adminUser, AppRoles.CompanyAdmin);
+            }
+        }
+        else
+        {
+            if (adminUser.CompanyId == null)
+            {
+                adminUser.CompanyId = defaultCompany.Id;
+                await userManager.UpdateAsync(adminUser);
+            }
+            if (!await userManager.IsInRoleAsync(adminUser, AppRoles.CompanyAdmin))
+            {
+                await userManager.AddToRoleAsync(adminUser, AppRoles.CompanyAdmin);
             }
         }
 
-        // 3. Varsayılan Kasiyer Kullanıcısını Oluştur
+        // 5. Varsayılan Kasiyer Kullanıcısını Oluştur
         var cashierEmail = "kasiyer@sepetmarket.com";
         var cashierUser = await userManager.FindByEmailAsync(cashierEmail);
         if (cashierUser == null)
@@ -63,25 +164,32 @@ public static class DbSeeder
                 Email = cashierEmail,
                 FullName = "Kasa Görevlisi (Kasiyer)",
                 EmailConfirmed = true,
-                StoreId = 1,
+                CompanyId = defaultCompany.Id,
                 IsActive = true
             };
 
             var result = await userManager.CreateAsync(cashierUser, "Kasiyer123!");
             if (result.Succeeded)
             {
-                await userManager.AddToRoleAsync(cashierUser, RoleCashier);
+                await userManager.AddToRoleAsync(cashierUser, AppRoles.Cashier);
             }
         }
-
-        // 4. Örnek Kategoriler ve Ürünler (Eğer tablo boşsa)
-        if (!await context.Categories.AnyAsync())
+        else if (cashierUser.CompanyId == null)
         {
-            var catSut = new Category { Name = "Süt & Kahvaltılık", Description = "Süt, peynir, yumurta, tereyağı ürünleri" };
-            var catGida = new Category { Name = "Temel Gıda", Description = "Bakliyat, makarna, sıvı yağ, un, şeker" };
-            var catIcecek = new Category { Name = "İçecekler", Description = "Su, maden suyu, gazlı içecekler, çay, kahve" };
-            var catAtistirmalik = new Category { Name = "Atıştırmalık", Description = "Bisküvi, çikolata, cips, kuruyemiş" };
-            var catTemizlik = new Category { Name = "Temizlik & Hijyen", Description = "Deterjan, kağıt ürünleri, kişisel bakım" };
+            cashierUser.CompanyId = defaultCompany.Id;
+            await userManager.UpdateAsync(cashierUser);
+        }
+
+        // 6. Örnek Kategoriler ve Ürünler (Eğer tablo boşsa)
+        if (!await context.Categories.IgnoreQueryFilters().AnyAsync())
+        {
+            var cid = defaultCompany.Id;
+
+            var catSut = new Category { CompanyId = cid, Name = "Süt & Kahvaltılık", Description = "Süt, peynir, yumurta, tereyağı ürünleri" };
+            var catGida = new Category { CompanyId = cid, Name = "Temel Gıda", Description = "Bakliyat, makarna, sıvı yağ, un, şeker" };
+            var catIcecek = new Category { CompanyId = cid, Name = "İçecekler", Description = "Su, maden suyu, gazlı içecekler, çay, kahve" };
+            var catAtistirmalik = new Category { CompanyId = cid, Name = "Atıştırmalık", Description = "Bisküvi, çikolata, cips, kuruyemiş" };
+            var catTemizlik = new Category { CompanyId = cid, Name = "Temizlik & Hijyen", Description = "Deterjan, kağıt ürünleri, kişisel bakım" };
 
             context.Categories.AddRange(catSut, catGida, catIcecek, catAtistirmalik, catTemizlik);
             await context.SaveChangesAsync();
@@ -90,6 +198,7 @@ public static class DbSeeder
             {
                 new()
                 {
+                    CompanyId = cid,
                     Barcode = "8690001000011",
                     Name = "Tam Yağlı Süt 1 Lt",
                     CategoryId = catSut.Id,
@@ -102,6 +211,7 @@ public static class DbSeeder
                 },
                 new()
                 {
+                    CompanyId = cid,
                     Barcode = "8690001000028",
                     Name = "Tam Yağlı Beyaz Peynir 500 gr",
                     CategoryId = catSut.Id,
@@ -114,18 +224,20 @@ public static class DbSeeder
                 },
                 new()
                 {
+                    CompanyId = cid,
                     Barcode = "8690001000035",
                     Name = "Gezen Tavuk Yumurtası 15'li (L Boy)",
                     CategoryId = catSut.Id,
                     PurchasePrice = 62.00m,
                     SalePrice = 85.00m,
                     TaxRate = 1,
-                    StockQuantity = 4, // Kritik stok örneği
+                    StockQuantity = 4,
                     CriticalStockLevel = 10,
                     Unit = "Paket"
                 },
                 new()
                 {
+                    CompanyId = cid,
                     Barcode = "8690002000018",
                     Name = "Burgulu Makarna 500 gr",
                     CategoryId = catGida.Id,
@@ -138,6 +250,7 @@ public static class DbSeeder
                 },
                 new()
                 {
+                    CompanyId = cid,
                     Barcode = "8690002000025",
                     Name = "Ayçiçek Yağı 2 Lt",
                     CategoryId = catGida.Id,
@@ -150,6 +263,7 @@ public static class DbSeeder
                 },
                 new()
                 {
+                    CompanyId = cid,
                     Barcode = "8690003000015",
                     Name = "Doğal Kaynak Suyu 0.5 Lt",
                     CategoryId = catIcecek.Id,
@@ -162,6 +276,7 @@ public static class DbSeeder
                 },
                 new()
                 {
+                    CompanyId = cid,
                     Barcode = "8690003000022",
                     Name = "Sade Maden Suyu 6'lı Paket",
                     CategoryId = catIcecek.Id,
@@ -174,6 +289,7 @@ public static class DbSeeder
                 },
                 new()
                 {
+                    CompanyId = cid,
                     Barcode = "8690004000012",
                     Name = "Sütlü Kare Çikolata 60 gr",
                     CategoryId = catAtistirmalik.Id,
@@ -186,13 +302,14 @@ public static class DbSeeder
                 },
                 new()
                 {
+                    CompanyId = cid,
                     Barcode = "8690005000019",
                     Name = "Kağıt Havlu 12'li Rulo",
                     CategoryId = catTemizlik.Id,
                     PurchasePrice = 105.00m,
                     SalePrice = 145.00m,
                     TaxRate = 20,
-                    StockQuantity = 3, // Kritik stok örneği
+                    StockQuantity = 3,
                     CriticalStockLevel = 6,
                     Unit = "Paket"
                 }
@@ -206,6 +323,7 @@ public static class DbSeeder
             {
                 context.StockMovements.Add(new StockMovement
                 {
+                    CompanyId = cid,
                     ProductId = prod.Id,
                     MovementType = StockMovementType.Purchase,
                     Quantity = prod.StockQuantity,
@@ -221,4 +339,3 @@ public static class DbSeeder
         }
     }
 }
-

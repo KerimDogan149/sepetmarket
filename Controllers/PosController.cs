@@ -238,7 +238,7 @@ public class PosController : Controller
             return Json(new { success = false, message = "Sepet boş! Satış yapmak için önce ürün ekleyiniz." });
         }
 
-        using var transaction = await _context.Database.BeginTransactionAsync();
+        await using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -781,7 +781,7 @@ public class PosController : Controller
             return Json(new { success = false, message = "Lütfen iade edilecek fiş numarasını seçiniz veya giriniz." });
         }
 
-        using var transaction = await _context.Database.BeginTransactionAsync();
+        await using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
             Sale? sale = null;

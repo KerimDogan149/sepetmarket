@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using SepetMarket.Constants;
 using SepetMarket.Data;
 using SepetMarket.Models.Entities;
 using SepetMarket.Models.Enums;
@@ -11,7 +12,7 @@ using SepetMarket.Models.ViewModels;
 
 namespace SepetMarket.Controllers;
 
-[Authorize(Roles = DbSeeder.RoleAdmin)]
+[Authorize(Roles = AppRoles.CompanyManagers)]
 public class StockController : Controller
 {
     private readonly AppDbContext _context;

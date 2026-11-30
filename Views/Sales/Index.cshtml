@@ -1,9 +1,41 @@
 @model SepetMarket.Models.ViewModels.PagedResult<SepetMarket.Models.Entities.Sale>
+@using Microsoft.EntityFrameworkCore
+@using SepetMarket.Data
 @using SepetMarket.Models.Enums
 @using SepetMarket.Models.ViewModels
+@using SepetMarket.Services
 @using System.Text.Json
+@inject AppDbContext DbContext
+@inject ITenantService TenantService
 @{
     ViewData["Title"] = "Satış Fişleri & İade Yönetimi";
+
+    var receiptCompany = TenantService.HasTenant
+        ? await DbContext.Companies.AsNoTracking().FirstOrDefaultAsync(c => c.Id == TenantService.RequiredCompanyId)
+        : null;
+    var receiptStoreName = (!string.IsNullOrWhiteSpace(receiptCompany?.ReceiptHeader)
+        ? receiptCompany!.ReceiptHeader
+        : (receiptCompany?.Name ?? "SEPETMARKET")).ToUpper(new System.Globalization.CultureInfo("tr-TR"));
+    var receiptAddressParts = new List<string>();
+    if (!string.IsNullOrWhiteSpace(receiptCompany?.Address)) receiptAddressParts.Add(receiptCompany!.Address!);
+    if (!string.IsNullOrWhiteSpace(receiptCompany?.District) || !string.IsNullOrWhiteSpace(receiptCompany?.City))
+    {
+        receiptAddressParts.Add(string.Join(" / ", new[] { receiptCompany?.District, receiptCompany?.City }.Where(x => !string.IsNullOrWhiteSpace(x))));
+    }
+    var receiptStoreSub = receiptAddressParts.Count > 0
+        ? string.Join(" · ", receiptAddressParts)
+        : $"{receiptCompany?.Code ?? "PERAKENDE SATIŞ"}";
+    var receiptMetaParts = new List<string>();
+    if (!string.IsNullOrWhiteSpace(receiptCompany?.Phone)) receiptMetaParts.Add($"Tel: {receiptCompany!.Phone}");
+    if (!string.IsNullOrWhiteSpace(receiptCompany?.TaxOffice)) receiptMetaParts.Add($"V.D: {receiptCompany!.TaxOffice}");
+    if (!string.IsNullOrWhiteSpace(receiptCompany?.TaxNumber)) receiptMetaParts.Add($"V.N: {receiptCompany!.TaxNumber}");
+    var receiptMetaLine = receiptMetaParts.Count > 0 ? string.Join(" · ", receiptMetaParts) : "PERAKENDE SATIŞ FİŞİ";
+    var receiptFooterText = !string.IsNullOrWhiteSpace(receiptCompany?.ReceiptFooter)
+        ? receiptCompany!.ReceiptFooter.ToUpper(new System.Globalization.CultureInfo("tr-TR"))
+        : "BİZİ TERCİH ETTİĞİNİZ İÇİN TEŞEKKÜR EDERİZ";
+    var receiptSubFooterText = !string.IsNullOrWhiteSpace(receiptCompany?.ReceiptSubFooter)
+        ? receiptCompany!.ReceiptSubFooter.ToUpper(new System.Globalization.CultureInfo("tr-TR"))
+        : "MALİ DEĞERİ YOKTUR - BİLGİ FİŞİDİR";
 
     int activeCount = ViewBag.ActiveCount ?? 0;
     int cancelledCount = ViewBag.CancelledCount ?? 0;
@@ -468,8 +500,9 @@
             <div class="modal-body p-3">
                 <div id="thermalPrintArea" class="thermal-receipt-paper">
                     <div class="text-center mb-2">
-                        <div class="fw-bold fs-6">SEPETMARKET PERAKENDE A.Ş.</div>
-                        <div style="font-size: 0.72rem;">MERKEZ ŞUBE • BİLGİ & SATIŞ FİŞİ</div>
+                        <div class="fw-bold fs-6">@receiptStoreName</div>
+                        <div style="font-size: 0.72rem; color: #334155;">@receiptStoreSub</div>
+                        <div style="font-size: 0.68rem; color: #475569;">@receiptMetaLine</div>
                         <div style="font-size: 0.7rem;" id="dtlReceiptDate">--.--.---- --:--</div>
                         <div style="font-size: 0.72rem;" class="fw-bold mt-1" id="dtlReceiptNo">FİŞ NO: -</div>
                         <div style="font-size: 0.7rem;" id="dtlCashier">KASİYER: -</div>
@@ -525,9 +558,9 @@
                     </div>
 
                     <div class="receipt-divider"></div>
-                    <div class="text-center" style="font-size: 0.68rem;">
-                        BİZİ TERCİH ETTİĞİNİZ İÇİN TEŞEKKÜRLER<br />
-                        MALİ DEĞERİ YOKTUR • BİLGİ FİŞİDİR
+                    <div class="text-center" style="font-size: 0.68rem; color: #0f172a;">
+                        @receiptFooterText<br />
+                        <span style="color: #475569;">@receiptSubFooterText</span>
                     </div>
                 </div>
 

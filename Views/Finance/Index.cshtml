@@ -1,7 +1,23 @@
 @model SepetMarket.Models.ViewModels.FinanceReportViewModel
 @using System.Text.Json
+@using Microsoft.EntityFrameworkCore
+@using SepetMarket.Data
+@using SepetMarket.Services
+@inject AppDbContext DbContext
+@inject ITenantService TenantService
 @{
     ViewData["Title"] = "Mali Raporlar & Z-Raporu";
+
+    var zCompany = TenantService.HasTenant
+        ? await DbContext.Companies.AsNoTracking()
+            .Where(c => c.Id == TenantService.RequiredCompanyId)
+            .Select(c => new { c.Name, c.ReceiptHeader })
+            .FirstOrDefaultAsync()
+        : null;
+    var zCompanyName = !string.IsNullOrWhiteSpace(zCompany?.ReceiptHeader)
+        ? zCompany!.ReceiptHeader!
+        : (zCompany?.Name ?? "SEPETMARKET");
+    var zCompanyTitle = zCompanyName.ToUpper(new System.Globalization.CultureInfo("tr-TR"));
 
     var trendLabelsJson = JsonSerializer.Serialize(Model.DailyTrend.Select(x => x.Label));
     var trendRevJson = JsonSerializer.Serialize(Model.DailyTrend.Select(x => x.Revenue));
@@ -561,10 +577,10 @@
             <div class="modal-body p-3">
                 <div id="printableThermalReceipt" class="thermal-receipt-paper">
                     <div class="text-center mb-2">
-                        <div class="fw-bold fs-5">SEPETMARKET</div>
+                        <div class="fw-bold fs-5">@zCompanyTitle</div>
                         <div class="small fw-bold">DETAYLI Z-RAPORU / MALİ ÖZET</div>
-                        <div class="small text-muted" style="font-size: 0.7rem;">Dönem: @Model.PeriodLabel</div>
-                        <div class="small text-muted" style="font-size: 0.68rem;">Rapor Tarihi: @DateTime.Now.ToString("dd.MM.yyyy HH:mm")</div>
+                        <div class="small" style="font-size: 0.7rem; color: #334155;">Dönem: @Model.PeriodLabel</div>
+                        <div class="small" style="font-size: 0.68rem; color: #475569;">Rapor Tarihi: @DateTime.Now.ToString("dd.MM.yyyy HH:mm")</div>
                     </div>
 
                     <div class="receipt-divider"></div>
@@ -610,8 +626,8 @@
                     </div>
 
                     <div class="receipt-divider"></div>
-                    <div class="text-center small text-muted" style="font-size: 0.65rem;">
-                        SEPETMARKET POS · BİLGİ AMAÇLI Z-RAPORUDUR
+                    <div class="text-center small" style="font-size: 0.65rem; color: #475569;">
+                        @zCompanyTitle · BİLGİ AMAÇLI Z-RAPORUDUR
                     </div>
                 </div>
 

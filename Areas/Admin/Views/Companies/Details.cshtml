@@ -1,0 +1,479 @@
+@model SepetMarket.Areas.Admin.Models.AdminCompanyDetailsViewModel
+@{
+    ViewData["Title"] = "Mağaza Detayı";
+}
+
+<!-- 1. Hero Başlık -->
+<div class="card finance-hero-card mb-4">
+    <div class="card-body p-3 px-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="finance-hero-icon admin-hero-icon">
+                    <i class="bi bi-shop-window"></i>
+                </div>
+                <div>
+                    <h5 class="fw-bold text-white mb-1">
+                        @Model.Name
+                        <span class="badge rounded-pill @(Model.IsActive ? "bg-success bg-opacity-25 text-success" : "bg-danger bg-opacity-25 text-danger") ms-2" style="font-size: 0.72rem;">
+                            @(Model.IsActive ? "Aktif" : "Pasif")
+                        </span>
+                    </h5>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="finance-period-pill">
+                            <i class="bi bi-hash"></i>
+                            <span class="font-monospace">@Model.Code</span>
+                        </span>
+                        <span class="dash-live-clock-pill">
+                            <i class="bi bi-calendar3 text-info"></i>
+                            <span>Kuruluş: @Model.CreatedAt.ToString("dd.MM.yyyy")</span>
+                        </span>
+                        @if (Model.SubscriptionEndDate.HasValue)
+                        {
+                            var expired = Model.SubscriptionEndDate.Value.Date < DateTime.Today;
+                            var subRange = Model.SubscriptionStartDate.HasValue
+                                ? $"{Model.SubscriptionStartDate.Value:dd.MM.yyyy} – {Model.SubscriptionEndDate.Value:dd.MM.yyyy}"
+                                : Model.SubscriptionEndDate.Value.ToString("dd.MM.yyyy");
+                            <span class="badge rounded-pill @(expired ? "bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50" : "bg-warning bg-opacity-25 text-warning") px-2 py-1">
+                                <i class="bi @(expired ? "bi-exclamation-octagon-fill" : (Model.IsTrial ? "bi-lightning-charge-fill" : "bi-clock-history")) me-1"></i>
+                                @if (expired)
+                                {
+                                    @(Model.IsTrial ? $"Deneme Süresi Bitti ({subRange})" : $"Süre Bitti ({subRange})")
+                                }
+                                else
+                                {
+                                    @(Model.IsTrial ? $"Deneme Sürümü: {subRange}" : $"Abonelik: {subRange}")
+                                }
+                            </span>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a asp-area="Admin" asp-controller="Companies" asp-action="Index" class="dash-quick-btn q-indigo">
+                    <i class="bi bi-arrow-left"></i>
+                    <span>Mağazalara Dön</span>
+                </a>
+                <form asp-area="Admin" asp-controller="Companies" asp-action="EnterCompany" asp-route-id="@Model.Id" method="post" class="d-inline m-0">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn-form-submit px-3 py-2">
+                        <i class="bi bi-box-arrow-in-right"></i>
+                        <span>Mağazaya Gir &amp; Yönet</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. 4'lü Mağaza Kapasite & Aktivite KPI Kartları (Ticari gizliliğe uygun: Ciro/₺ gösterilmez) -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-cyan h-100" style="animation-delay: 0.04s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Kayıtlı Personel</div>
+                    <h4 class="fw-bold mb-1 text-info font-monospace">@Model.Users.Count</h4>
+                    <small class="text-secondary">@Model.Users.Count(u => u.IsActive) Aktif Hesap</small>
+                </div>
+                <div class="stat-icon bg-info bg-opacity-25 text-info finance-kpi-icon">
+                    <i class="bi bi-people-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-amber h-100" style="animation-delay: 0.1s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Ürün &amp; Kategori</div>
+                    <h4 class="fw-bold mb-1 text-warning font-monospace">@Model.ProductCount</h4>
+                    <small class="text-secondary">@Model.ActiveProductCount Aktif Ürün · @Model.CategoryCount Kategori</small>
+                </div>
+                <div class="stat-icon bg-warning bg-opacity-25 text-warning finance-kpi-icon">
+                    <i class="bi bi-box-seam-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-emerald h-100" style="animation-delay: 0.16s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Sistem Kullanımı</div>
+                    <h4 class="fw-bold mb-1 text-success font-monospace">@Model.TransactionCount</h4>
+                    <small class="text-secondary">Bugün: @Model.TodayTransactionCount · Son 7 Gün: @Model.Last7DaysTransactionCount İşlem</small>
+                </div>
+                <div class="stat-icon bg-success bg-opacity-25 text-success finance-kpi-icon">
+                    <i class="bi bi-activity"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-rose h-100" style="animation-delay: 0.22s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Son Aktivite</div>
+                    <h5 class="fw-bold mb-1 text-danger">
+                        @(Model.LastActivityAt.HasValue ? Model.LastActivityAt.Value.ToString("dd.MM.yyyy HH:mm") : "Henüz işlem yok")
+                    </h5>
+                    <small class="text-secondary">
+                        @if (Model.SubscriptionEndDate.HasValue)
+                        {
+                            var isExp = Model.SubscriptionEndDate.Value.Date < DateTime.Today;
+                            @(isExp
+                                ? (Model.IsTrial ? $"Deneme Süresi Bitti ({Model.SubscriptionEndDate.Value:dd.MM.yyyy})" : $"Süre Bitti ({Model.SubscriptionEndDate.Value:dd.MM.yyyy})")
+                                : (Model.IsTrial ? $"Deneme Bitiş: {Model.SubscriptionEndDate.Value:dd.MM.yyyy}" : $"Abonelik: {Model.SubscriptionEndDate.Value:dd.MM.yyyy}"))
+                        }
+                        else
+                        {
+                            <span>Süresiz Abonelik</span>
+                        }
+                    </small>
+                </div>
+                <div class="stat-icon bg-danger bg-opacity-25 text-danger finance-kpi-icon">
+                    <i class="bi bi-clock-history"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@{
+    var trCulture = new System.Globalization.CultureInfo("tr-TR");
+    var prevHeader = (!string.IsNullOrWhiteSpace(Model.ReceiptHeader) ? Model.ReceiptHeader : Model.Name).ToUpper(trCulture);
+    var prevAddrParts = new List<string>();
+    if (!string.IsNullOrWhiteSpace(Model.Address)) prevAddrParts.Add(Model.Address);
+    var prevCityDist = string.Join(" / ", new[] { Model.District, Model.City }.Where(x => !string.IsNullOrWhiteSpace(x)));
+    if (!string.IsNullOrWhiteSpace(prevCityDist)) prevAddrParts.Add(prevCityDist);
+    var prevAddressLine = prevAddrParts.Count > 0 ? string.Join(" · ", prevAddrParts) : Model.Code;
+
+    var prevMetaParts = new List<string>();
+    if (!string.IsNullOrWhiteSpace(Model.Phone)) prevMetaParts.Add($"Tel: {Model.Phone}");
+    if (!string.IsNullOrWhiteSpace(Model.TaxOffice)) prevMetaParts.Add($"V.D: {Model.TaxOffice}");
+    if (!string.IsNullOrWhiteSpace(Model.TaxNumber)) prevMetaParts.Add($"V.N: {Model.TaxNumber}");
+    var prevMetaLine = prevMetaParts.Count > 0 ? string.Join(" · ", prevMetaParts) : "PERAKENDE SATIŞ FİŞİ";
+
+    var prevFooter = (!string.IsNullOrWhiteSpace(Model.ReceiptFooter) ? Model.ReceiptFooter : "Bizi tercih ettiğiniz için teşekkür ederiz.").ToUpper(trCulture);
+    var prevSubFooter = (!string.IsNullOrWhiteSpace(Model.ReceiptSubFooter) ? Model.ReceiptSubFooter : "MALİ DEĞERİ YOKTUR - BİLGİ FİŞİDİR").ToUpper(trCulture);
+}
+
+<!-- 3. Üst Satır: Kurumsal Bilgiler (Sol 5) & 80mm Fiş Önizlemesi (Sağ 7) - Eşit Yükseklik -->
+<div class="row g-4 mb-4">
+    <div class="col-12 col-lg-5">
+        <div class="card dark-panel-card finance-kpi-card kpi-cyan h-100">
+            <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 p-3 px-4 d-flex align-items-center gap-2">
+                <div class="stat-icon bg-info bg-opacity-25 text-info" style="width: 36px; height: 36px; font-size: 1rem;">
+                    <i class="bi bi-building-fill"></i>
+                </div>
+                <div>
+                    <h6 class="fw-bold text-white mb-0">Kurumsal Bilgiler</h6>
+                    <small class="text-secondary" style="font-size: 0.72rem;">İletişim, konum ve vergi bilgileri</small>
+                </div>
+            </div>
+            <div class="card-body p-4 d-flex flex-column justify-content-between">
+                <dl class="row mb-0 small">
+                    <dt class="col-5 text-secondary py-2">Telefon</dt>
+                    <dd class="col-7 text-white font-monospace py-2 mb-0">@(Model.Phone ?? "-")</dd>
+
+                    <dt class="col-5 text-secondary py-2 border-top border-secondary border-opacity-25">İl / İlçe</dt>
+                    <dd class="col-7 text-white py-2 mb-0 border-top border-secondary border-opacity-25">
+                        @(!string.IsNullOrWhiteSpace(prevCityDist) ? prevCityDist : "-")
+                    </dd>
+
+                    <dt class="col-5 text-secondary py-2 border-top border-secondary border-opacity-25">Açık Adres</dt>
+                    <dd class="col-7 text-white py-2 mb-0 border-top border-secondary border-opacity-25">@(Model.Address ?? "-")</dd>
+
+                    <dt class="col-5 text-secondary py-2 border-top border-secondary border-opacity-25">Vergi Dairesi</dt>
+                    <dd class="col-7 text-white py-2 mb-0 border-top border-secondary border-opacity-25">@(Model.TaxOffice ?? "-")</dd>
+
+                    <dt class="col-5 text-secondary py-2 border-top border-secondary border-opacity-25">Vergi No</dt>
+                    <dd class="col-7 text-white font-monospace py-2 mb-0 border-top border-secondary border-opacity-25">@(Model.TaxNumber ?? "-")</dd>
+
+                    <dt class="col-5 text-secondary py-2 border-top border-secondary border-opacity-25">Fiş Üst Başlığı</dt>
+                    <dd class="col-7 text-white fw-semibold py-2 mb-0 border-top border-secondary border-opacity-25">@(Model.ReceiptHeader ?? Model.Name)</dd>
+
+                    <dt class="col-5 text-secondary py-2 border-top border-secondary border-opacity-25">Kuruluş Tarihi</dt>
+                    <dd class="col-7 text-white font-monospace py-2 mb-0 border-top border-secondary border-opacity-25">@Model.CreatedAt.ToString("dd.MM.yyyy HH:mm")</dd>
+
+                    <dt class="col-5 text-secondary py-2 border-top border-secondary border-opacity-25">Sürüm Tipi</dt>
+                    <dd class="col-7 py-2 mb-0 border-top border-secondary border-opacity-25">
+                        @if (Model.IsTrial)
+                        {
+                            <span class="badge rounded-pill bg-warning bg-opacity-25 text-warning"><i class="bi bi-lightning-charge-fill me-1"></i>Deneme Sürümü</span>
+                        }
+                        else if (Model.SubscriptionEndDate.HasValue)
+                        {
+                            <span class="badge rounded-pill bg-primary bg-opacity-25 text-info"><i class="bi bi-patch-check-fill me-1"></i>Abonelik</span>
+                        }
+                        else
+                        {
+                            <span class="badge rounded-pill bg-secondary bg-opacity-25 text-light"><i class="bi bi-infinity me-1"></i>Süresiz</span>
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-7">
+        <!-- 80mm Termal Fiş Şablon Önizlemesi -->
+        <div class="card dark-panel-card finance-kpi-card kpi-emerald h-100">
+            <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 p-3 px-4 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="stat-icon bg-success bg-opacity-25 text-success" style="width: 36px; height: 36px; font-size: 1rem;">
+                        <i class="bi bi-receipt-cutoff"></i>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold text-white mb-0">80mm Termal Kasa Fişi Önizlemesi</h6>
+                        <small class="text-secondary" style="font-size: 0.72rem;">POS ekranında bu mağaza adına yazdırılacak aktif fiş görünümü</small>
+                    </div>
+                </div>
+                <span class="badge rounded-pill bg-success bg-opacity-25 text-success border border-success border-opacity-25 px-2 py-1">
+                    <i class="bi bi-printer-fill me-1"></i>80mm ESC/POS
+                </span>
+            </div>
+            <div class="card-body p-4 d-flex align-items-center">
+                <div class="row g-4 align-items-center w-100 m-0">
+                    <div class="col-md-7 px-0 pe-md-3">
+                        <!-- Satış (POS) Ekranındaki Gerçek 80mm Termal Fiş ile Birebir Aynı Tasarım -->
+                        <div class="thermal-receipt-paper mx-auto" style="max-width: 335px;">
+                            <div class="text-center mb-2">
+                                <div class="fw-bold fs-5" style="color: #0f172a;">@prevHeader</div>
+                                <div class="small" style="color: #1e293b;">@prevAddressLine</div>
+                                <div class="small" style="font-size: 0.7rem; color: #475569;">@prevMetaLine</div>
+                            </div>
+
+                            <div class="receipt-divider"></div>
+
+                            <div class="d-flex justify-content-between small" style="font-size: 0.72rem;">
+                                <span class="text-nowrap">TARİH: <strong>@DateTime.Now.ToString("dd.MM.yyyy HH:mm")</strong></span>
+                                <span class="text-nowrap">KASİYER: <strong>Örnek</strong></span>
+                            </div>
+                            <div class="small mb-1" style="font-size: 0.72rem;">
+                                FİŞ NO: <strong>SM-@DateTime.Now.ToString("yyyyMMdd")-0001</strong>
+                            </div>
+
+                            <div class="receipt-divider"></div>
+
+                            <table class="w-100 small receipt-items-table">
+                                <thead>
+                                    <tr>
+                                        <th class="text-start">ÜRÜN</th>
+                                        <th class="text-center">AD</th>
+                                        <th class="text-end">TUTAR</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="text-start">Tam Yağlı Süt 1 Lt</td>
+                                        <td class="text-center">1</td>
+                                        <td class="text-end">32,00 ₺</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <div class="receipt-divider"></div>
+
+                            <div class="d-flex justify-content-between small">
+                                <span>ARA TOPLAM:</span>
+                                <span>32,00 ₺</span>
+                            </div>
+                            <div class="d-flex justify-content-between fw-bold fs-6 my-1">
+                                <span>GENEL TOPLAM:</span>
+                                <span>32,00 ₺</span>
+                            </div>
+
+                            <div class="receipt-divider"></div>
+
+                            <div class="d-flex justify-content-between small">
+                                <span>ÖDEME ŞEKLİ:</span>
+                                <strong>Nakit</strong>
+                            </div>
+
+                            <div class="text-center mt-2">
+                                <svg id="detailsSampleBarcode" style="max-width: 100%; height: 42px;"></svg>
+                                <div class="small mt-1" style="font-size: 0.68rem; color: #0f172a;">@prevFooter</div>
+                                <div class="small" style="font-size: 0.64rem; color: #334155;">@prevSubFooter</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-5 px-0">
+                        <div class="d-flex flex-column gap-2 small">
+                            <div class="p-2 px-3 rounded-3" style="background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.16);">
+                                <div class="text-secondary" style="font-size: 0.7rem;">Üst Başlık</div>
+                                <div class="text-white fw-semibold">@prevHeader</div>
+                            </div>
+                            <div class="p-2 px-3 rounded-3" style="background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.16);">
+                                <div class="text-secondary" style="font-size: 0.7rem;">Konum &amp; İletişim</div>
+                                <div class="text-light">@prevAddressLine</div>
+                                <div class="text-info font-monospace" style="font-size: 0.74rem;">@prevMetaLine</div>
+                            </div>
+                            <div class="p-2 px-3 rounded-3" style="background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.16);">
+                                <div class="text-secondary" style="font-size: 0.7rem;">Alt Mesajlar</div>
+                                <div class="text-light">@prevFooter</div>
+                                <div class="text-secondary" style="font-size: 0.72rem;">@prevSubFooter</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 4. Alt Satır: Tam Genişlik Mağaza Kullanıcıları -->
+<div class="card dark-panel-card finance-kpi-card kpi-amber">
+            <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 p-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="stat-icon bg-warning bg-opacity-25 text-warning" style="width: 36px; height: 36px; font-size: 1rem;">
+                        <i class="bi bi-people-fill"></i>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold text-white mb-0 d-flex align-items-center gap-2">
+                            <span>Mağaza Kullanıcıları</span>
+                            <span class="badge rounded-pill bg-warning bg-opacity-25 text-warning font-monospace" style="font-size: 0.72rem;">@Model.Users.Count</span>
+                        </h6>
+                        <small class="text-secondary" style="font-size: 0.72rem;">Bu mağazaya tanımlı yönetici ve kasiyer hesapları</small>
+                    </div>
+                </div>
+                <a asp-area="Admin" asp-controller="Users" asp-action="Index" asp-route-companyId="@Model.Id" class="dash-quick-btn q-cyan">
+                    <i class="bi bi-person-plus-fill"></i>
+                    <span>Kullanıcıları Yönet</span>
+                </a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle mb-0" style="--bs-table-bg: transparent;">
+                    <thead>
+                        <tr class="text-secondary small border-bottom border-secondary border-opacity-25">
+                            <th class="ps-4 py-3">Personel</th>
+                            <th class="py-3">E-Posta Adresi</th>
+                            <th class="py-3">Rol</th>
+                            <th class="py-3">Kayıt</th>
+                            <th class="pe-4 py-3 text-center">Durum</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Users.Any())
+                        {
+                            <tr>
+                                <td colspan="5" class="text-center py-5 text-secondary">
+                                    <i class="bi bi-people fs-2 d-block mb-2 opacity-50"></i>
+                                    Bu mağazaya kayıtlı kullanıcı yok.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var u in Model.Users)
+                            {
+                                var initials = string.Concat(
+                                    u.FullName
+                                        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                                        .Take(2)
+                                        .Select(s => char.ToUpperInvariant(s[0])));
+                                if (string.IsNullOrWhiteSpace(initials)) initials = "K";
+                                var isMgr = u.Role == AppRoles.CompanyAdmin;
+
+                                <tr>
+                                    <td class="ps-4 py-3">
+                                        <div class="d-flex align-items-center gap-3">
+                                            <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0 @(isMgr ? "bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50" : "bg-info bg-opacity-25 text-info border border-info border-opacity-50")"
+                                                 style="width: 38px; height: 38px; font-size: 0.82rem;">
+                                                @initials
+                                            </div>
+                                            <div>
+                                                <div class="fw-bold text-white">@u.FullName</div>
+                                                @if (!string.IsNullOrWhiteSpace(u.PhoneNumber))
+                                                {
+                                                    <small class="text-secondary font-monospace"><i class="bi bi-telephone me-1"></i>@u.PhoneNumber</small>
+                                                }
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="py-3">
+                                        <div class="d-inline-flex align-items-center gap-2 px-2 py-1 rounded-3"
+                                             style="background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.2);">
+                                            <i class="bi bi-envelope text-info small"></i>
+                                            <span class="text-light small">@u.Email</span>
+                                            <button type="button" class="btn btn-link p-0 text-secondary text-decoration-none ms-1"
+                                                    onclick="copyUserEmail('@u.Email', this)" title="E-postayı kopyala">
+                                                <i class="bi bi-clipboard small"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td class="py-3">
+                                        @if (isMgr)
+                                        {
+                                            <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-25 px-2 py-1">
+                                                <i class="bi bi-shield-check me-1"></i>Mağaza Yöneticisi
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-25 px-2 py-1">
+                                                <i class="bi bi-pc-display-horizontal me-1"></i>Kasiyer
+                                            </span>
+                                        }
+                                    </td>
+                                    <td class="py-3">
+                                        <span class="sale-date-pill">
+                                            <i class="bi bi-calendar3"></i>
+                                            <span>@u.CreatedAt.ToString("dd.MM.yyyy")</span>
+                                        </span>
+                                    </td>
+                                    <td class="pe-4 py-3 text-center">
+                                        @if (u.IsActive)
+                                        {
+                                            <span class="badge rounded-pill bg-success bg-opacity-25 text-success border border-success border-opacity-25 px-2 py-1">
+                                                <i class="bi bi-circle-fill me-1" style="font-size: 0.48rem;"></i>Aktif
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge rounded-pill bg-danger bg-opacity-25 text-danger border border-danger border-opacity-25 px-2 py-1">
+                                                <i class="bi bi-slash-circle me-1"></i>Pasif
+                                            </span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+@section Scripts {
+    <script src="~/lib/jsbarcode/JsBarcode.all.min.js"></script>
+    <script>
+        (function () {
+            const svg = document.getElementById('detailsSampleBarcode');
+            if (svg && typeof JsBarcode === 'function') {
+                JsBarcode(svg, 'SM-@DateTime.Now.ToString("yyyyMMdd")-0001', {
+                    format: 'CODE128',
+                    width: 1.3,
+                    height: 36,
+                    displayValue: false,
+                    margin: 2,
+                    background: 'transparent',
+                    lineColor: '#0f172a'
+                });
+            }
+        })();
+
+        function copyUserEmail(email, btn) {
+            if (!navigator.clipboard) return;
+            navigator.clipboard.writeText(email).then(() => {
+                btn.innerHTML = '<i class="bi bi-check2 text-success small"></i>';
+                setTimeout(() => {
+                    btn.innerHTML = '<i class="bi bi-clipboard small"></i>';
+                }, 1400);
+            });
+        }
+    </script>
+}

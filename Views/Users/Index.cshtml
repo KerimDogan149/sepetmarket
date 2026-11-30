@@ -1,0 +1,691 @@
+@model SepetMarket.Models.ViewModels.CompanyUsersIndexViewModel
+@{
+    ViewData["Title"] = "Personel & Kasiyer Yönetimi";
+    var isSuperAdmin = User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.SystemOwner);
+    var isFiltered = !string.IsNullOrWhiteSpace(Model.Search);
+}
+
+<!-- 1. Hero Başlık & Hızlı İşlem Butonları -->
+<div class="card finance-hero-card mb-4">
+    <div class="card-body p-3 px-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="finance-hero-icon">
+                    <i class="bi bi-people-fill"></i>
+                </div>
+                <div>
+                    <h5 class="fw-bold text-white mb-1">
+                        <span class="text-info">@Model.CompanyName</span> · Ekip &amp; Yetki Merkezi
+                    </h5>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="finance-period-pill">
+                            <i class="bi bi-person-check-fill"></i>
+                            <span>@Model.ActiveCount / @Model.TotalCount Aktif Hesap</span>
+                        </span>
+                        <small class="text-secondary" style="font-size: 0.78rem;">
+                            Kasiyer hesaplarını oluşturun, bilgilerini güncelleyin ve erişimlerini yönetin
+                        </small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a asp-controller="Account" asp-action="Profile" class="dash-quick-btn q-cyan">
+                    <i class="bi bi-person-gear"></i>
+                    <span>Hesap &amp; Şifre Ayarlarım</span>
+                </a>
+                <button type="button" class="btn-form-submit px-3 py-2"
+                        data-bs-toggle="modal" data-bs-target="#createCashierModal">
+                    <i class="bi bi-person-plus-fill"></i>
+                    <span>Yeni Kasiyer Ekle</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. 4'lü KPI Kartları (Staggered Animasyon & Renkli Üst Şerit) -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-cyan h-100" style="animation-delay: 0.04s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Toplam Personel</div>
+                    <h4 class="fw-bold mb-1 text-white font-monospace">@Model.TotalCount</h4>
+                    <small class="text-secondary">Bu mağazaya kayıtlı hesap</small>
+                </div>
+                <div class="stat-icon bg-info bg-opacity-25 text-info finance-kpi-icon">
+                    <i class="bi bi-people-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-emerald h-100" style="animation-delay: 0.1s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Aktif Hesaplar</div>
+                    <h4 class="fw-bold mb-1 text-success font-monospace">@Model.ActiveCount</h4>
+                    <small class="text-secondary">Sisteme giriş yapabilen</small>
+                </div>
+                <div class="stat-icon bg-success bg-opacity-25 text-success finance-kpi-icon">
+                    <i class="bi bi-person-check-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-cyan h-100" style="animation-delay: 0.16s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Kasiyer Sayısı</div>
+                    <h4 class="fw-bold mb-1 text-info font-monospace">@Model.CashierCount</h4>
+                    <small class="text-secondary">Kasa &amp; POS yetkili personel</small>
+                </div>
+                <div class="stat-icon bg-primary bg-opacity-25 text-primary finance-kpi-icon">
+                    <i class="bi bi-pc-display-horizontal"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-amber h-100" style="animation-delay: 0.22s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Mağaza Yöneticisi</div>
+                    <h4 class="fw-bold mb-1 text-warning font-monospace">@Model.AdminCount</h4>
+                    <small class="text-secondary">Tam mağaza yönetim yetkisi</small>
+                </div>
+                <div class="stat-icon bg-warning bg-opacity-25 text-warning finance-kpi-icon">
+                    <i class="bi bi-shield-check"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 3. Filtreleme Kapsül Çubuğu -->
+<div class="card dark-panel-card mb-4">
+    <div class="card-body p-3">
+        <form method="get" asp-action="Index" class="row g-3 align-items-center">
+            <div class="col-12 col-md-7 col-lg-5">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text" name="search" value="@Model.Search" class="pos-capsule-input"
+                           placeholder="Ad soyad, e-posta veya telefon ara..." autocomplete="off" />
+                </div>
+            </div>
+            <div class="col-12 col-md-auto ms-md-auto d-flex justify-content-md-end gap-2">
+                <button type="submit" class="btn-filter-submit">
+                    <i class="bi bi-funnel-fill"></i>
+                    <span>Filtrele</span>
+                </button>
+                @if (isFiltered)
+                {
+                    <a asp-action="Index" class="btn-filter-reset" title="Filtreyi Temizle">
+                        <i class="bi bi-x-circle-fill"></i>
+                        <span>Temizle</span>
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 4. Personel Listesi Tablosu -->
+<div class="card dark-panel-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0" style="--bs-table-bg: transparent;">
+                <thead>
+                    <tr class="text-secondary small border-bottom border-secondary border-opacity-25">
+                        <th class="ps-4 py-3">Personel</th>
+                        <th class="py-3">E-Posta Adresi</th>
+                        <th class="py-3">Rol</th>
+                        <th class="py-3 text-center">Satış Fişi</th>
+                        <th class="py-3 text-center">Durum</th>
+                        <th class="py-3">Kayıt Tarihi</th>
+                        <th class="pe-4 py-3 text-end">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Users.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center py-5 text-secondary">
+                                <i class="bi bi-people fs-1 d-block mb-2 opacity-50"></i>
+                                <div class="fw-semibold text-white mb-1">Aramanızla eşleşen personel bulunamadı.</div>
+                                <small>Sağ üstteki <strong>Yeni Kasiyer Ekle</strong> butonuyla mağazanıza kasiyer ekleyebilirsiniz.</small>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var user in Model.Users)
+                        {
+                            var initials = string.Concat(
+                                user.FullName
+                                    .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                                    .Take(2)
+                                    .Select(s => char.ToUpperInvariant(s[0])));
+                            if (string.IsNullOrWhiteSpace(initials)) initials = "P";
+
+                            var isCompanyAdminRow = user.Role == AppRoles.CompanyAdmin;
+                            var canManageRow = isSuperAdmin || !isCompanyAdminRow;
+
+                            <tr>
+                                <td class="ps-4 py-3">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0 @(isCompanyAdminRow ? "bg-warning bg-opacity-25 text-warning border border-warning border-opacity-40" : "bg-info bg-opacity-25 text-info border border-info border-opacity-40")"
+                                             style="width: 40px; height: 40px; font-size: 0.85rem;">
+                                            @initials
+                                        </div>
+                                        <div>
+                                            <div class="fw-bold text-white">
+                                                @user.FullName
+                                                @if (user.IsCurrentUser)
+                                                {
+                                                    <span class="badge rounded-pill bg-primary bg-opacity-25 text-info border border-info border-opacity-30 ms-1" style="font-size: 0.66rem;">Siz</span>
+                                                }
+                                            </div>
+                                            @if (!string.IsNullOrWhiteSpace(user.PhoneNumber))
+                                            {
+                                                <small class="text-secondary"><i class="bi bi-telephone me-1"></i>@user.PhoneNumber</small>
+                                            }
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="py-3">
+                                    <span class="sale-cashier-pill">
+                                        <i class="bi bi-envelope"></i>
+                                        <span>@user.Email</span>
+                                    </span>
+                                </td>
+                                <td class="py-3">
+                                    @if (isCompanyAdminRow)
+                                    {
+                                        <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-30 px-2 py-1">
+                                            <i class="bi bi-shield-check me-1"></i>Mağaza Yöneticisi
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-30 px-2 py-1">
+                                            <i class="bi bi-pc-display-horizontal me-1"></i>Kasiyer
+                                        </span>
+                                    }
+                                </td>
+                                <td class="py-3 text-center">
+                                    <span class="badge rounded-pill bg-secondary bg-opacity-25 text-light border border-secondary border-opacity-25 px-2 py-1 font-monospace">
+                                        @user.SalesCount fiş
+                                    </span>
+                                </td>
+                                <td class="py-3 text-center">
+                                    @if (user.IsActive)
+                                    {
+                                        <span class="badge rounded-pill bg-success bg-opacity-25 text-success border border-success border-opacity-30 px-2 py-1">
+                                            <i class="bi bi-circle-fill me-1" style="font-size: 0.48rem;"></i>Aktif
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill bg-danger bg-opacity-25 text-danger border border-danger border-opacity-30 px-2 py-1">
+                                            <i class="bi bi-slash-circle me-1"></i>Pasif
+                                        </span>
+                                    }
+                                </td>
+                                <td class="py-3">
+                                    <span class="sale-date-pill">
+                                        <i class="bi bi-calendar3"></i>
+                                        <span>@user.CreatedAt.ToString("dd.MM.yyyy")</span>
+                                    </span>
+                                </td>
+                                <td class="pe-4 py-3 text-end">
+                                    <div class="d-inline-flex align-items-center gap-2">
+                                        @if (user.IsCurrentUser)
+                                        {
+                                            <a asp-controller="Account" asp-action="Profile" class="btn-action-details"
+                                               title="Kendi kullanıcı adı ve şifrenizi düzenleyin">
+                                                <i class="bi bi-person-gear"></i>
+                                            </a>
+                                        }
+                                        else if (canManageRow)
+                                        {
+                                            <button type="button" class="btn-action-edit"
+                                                    title="Bilgileri Düzenle / Şifre Sıfırla"
+                                                    data-id="@user.Id"
+                                                    data-fullname="@user.FullName"
+                                                    data-username="@user.UserName"
+                                                    data-email="@user.Email"
+                                                    data-phone="@(user.PhoneNumber ?? "")"
+                                                    data-active="@(user.IsActive ? "true" : "false")"
+                                                    onclick="openEditCashierModal(this)">
+                                                <i class="bi bi-pencil-square"></i>
+                                            </button>
+                                            @if (user.IsActive)
+                                            {
+                                                <button type="button" class="btn-action-toggle toggle-active"
+                                                        data-id="@user.Id"
+                                                        data-fullname="@user.FullName"
+                                                        data-email="@user.Email"
+                                                        data-active="true"
+                                                        onclick="openToggleStatusModal(this)"
+                                                        title="Hesap Aktif — Pasife Al">
+                                                    <i class="bi bi-person-check-fill"></i>
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <button type="button" class="btn-action-toggle toggle-zero-stock"
+                                                        data-id="@user.Id"
+                                                        data-fullname="@user.FullName"
+                                                        data-email="@user.Email"
+                                                        data-active="false"
+                                                        onclick="openToggleStatusModal(this)"
+                                                        title="Hesap Pasif — Aktif Et">
+                                                    <i class="bi bi-person-slash"></i>
+                                                </button>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="text-secondary small fst-italic">Yönetici</span>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 1: Yeni Kasiyer Oluştur (SepetMarket Dark-Glass Modal) -->
+<div class="modal fade" id="createCashierModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 490px;">
+        <div class="modal-content qs-modal-card pos-misc-card">
+            <div class="modal-header qs-modal-header pos-misc-header py-3 px-3 w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="pos-misc-header-icon">
+                        <i class="bi bi-person-plus-fill"></i>
+                    </div>
+                    <div>
+                        <h6 class="modal-title fw-bold text-white mb-0">Yeni Kasiyer Oluştur</h6>
+                        <small class="text-secondary" style="font-size: 0.74rem;">@Model.CompanyName · Kasiyer Rolü</small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn" data-bs-dismiss="modal" title="Kapat">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <form asp-action="CreateCashier" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-body p-3">
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">
+                            <i class="bi bi-person-fill text-info me-1"></i>Ad Soyad *
+                        </label>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-person-vcard"></i></span>
+                            <input type="text" name="FullName" class="form-control pos-misc-field-input" required maxlength="100" placeholder="Örn: Ahmet Yılmaz" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">
+                            <i class="bi bi-envelope text-info me-1"></i>E-Posta Adresi *
+                        </label>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-envelope"></i></span>
+                            <input type="email" name="Email" class="form-control pos-misc-field-input" required placeholder="ahmet@magaza.com" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">
+                            <i class="bi bi-telephone text-success me-1"></i>Telefon *
+                        </label>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-telephone"></i></span>
+                            <input type="tel" name="PhoneNumber" id="createCashierPhone" inputmode="numeric"
+                                   class="form-control pos-misc-field-input font-monospace"
+                                   required maxlength="14"
+                                   pattern="^0\d{3}\s?\d{3}\s?\d{2}\s?\d{2}$"
+                                   title="0 ile başlayan 11 haneli telefon numarası giriniz (Örn: 0532 123 45 67)"
+                                   placeholder="05XX XXX XX XX" />
+                        </div>
+                        <small id="createCashierPhoneHint" class="text-secondary d-block mt-1" style="font-size: 0.72rem;">
+                            0 ile başlayan 11 haneli telefon numarası giriniz (Örn: 0532 123 45 67).
+                        </small>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small text-secondary fw-semibold mb-1">
+                                <i class="bi bi-lock-fill text-warning me-1"></i>Şifre *
+                            </label>
+                            <div class="pos-misc-field-wrap">
+                                <span class="pos-misc-field-icon"><i class="bi bi-key"></i></span>
+                                <input type="password" name="Password" id="createCashierPass" class="form-control pos-misc-field-input pe-5" required minlength="6" placeholder="En az 6 karakter" />
+                                <button type="button" class="btn btn-link text-secondary position-absolute end-0 top-50 translate-middle-y px-2 py-0 text-decoration-none"
+                                        style="z-index: 5;" onclick="togglePassField('createCashierPass', this)" title="Göster / Gizle">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-secondary fw-semibold mb-1">Şifre Tekrar *</label>
+                            <div class="pos-misc-field-wrap">
+                                <span class="pos-misc-field-icon"><i class="bi bi-key-fill"></i></span>
+                                <input type="password" name="ConfirmPassword" class="form-control pos-misc-field-input" required minlength="6" placeholder="Şifreyi tekrarlayın" />
+                            </div>
+                        </div>
+                    </div>
+                    <small class="text-secondary d-block mb-3" style="font-size: 0.74rem;">
+                        <i class="bi bi-shield-check text-success me-1"></i>Şifre en az 6 karakter, 1 küçük harf ve 1 rakam içermelidir.
+                    </small>
+
+                    <div class="d-flex justify-content-end gap-2 pt-2 border-top border-secondary border-opacity-25">
+                        <button type="button" class="btn-shelf-close" data-bs-dismiss="modal">
+                            <i class="bi bi-x-lg"></i>
+                            <span>Vazgeç</span>
+                        </button>
+                        <button type="submit" class="btn-form-submit px-4 py-2">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <span>Kasiyeri Oluştur</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 2: Kasiyer Bilgilerini Düzenle & Şifre Sıfırla -->
+<div class="modal fade" id="editCashierModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 490px;">
+        <div class="modal-content qs-modal-card pos-misc-card">
+            <div class="modal-header qs-modal-header pos-misc-header py-3 px-3 w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="pos-misc-header-icon">
+                        <i class="bi bi-pencil-square"></i>
+                    </div>
+                    <div>
+                        <h6 class="modal-title fw-bold text-white mb-0">Personel Bilgilerini Düzenle</h6>
+                        <small class="text-secondary" style="font-size: 0.74rem;">Bilgi güncelleme &amp; isteğe bağlı şifre sıfırlama</small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn" data-bs-dismiss="modal" title="Kapat">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <form asp-action="EditCashier" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" id="editUserId" />
+                <div class="modal-body p-3">
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">Ad Soyad *</label>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-person-vcard"></i></span>
+                            <input type="text" name="FullName" id="editFullName" class="form-control pos-misc-field-input" required maxlength="100" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">E-Posta Adresi *</label>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-envelope"></i></span>
+                            <input type="email" name="Email" id="editEmail" class="form-control pos-misc-field-input" required />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">Telefon *</label>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-telephone"></i></span>
+                            <input type="tel" name="PhoneNumber" id="editPhone" inputmode="numeric"
+                                   class="form-control pos-misc-field-input font-monospace"
+                                   required maxlength="14"
+                                   pattern="^0\d{3}\s?\d{3}\s?\d{2}\s?\d{2}$"
+                                   title="0 ile başlayan 11 haneli telefon numarası giriniz (Örn: 0532 123 45 67)"
+                                   placeholder="05XX XXX XX XX" />
+                        </div>
+                        <small id="editPhoneHint" class="text-secondary d-block mt-1" style="font-size: 0.72rem;">
+                            0 ile başlayan 11 haneli telefon numarası giriniz (Örn: 0532 123 45 67).
+                        </small>
+                    </div>
+
+                    <div class="form-check form-switch mb-3 ps-5">
+                        <input class="form-check-input" type="checkbox" role="switch" id="editIsActive" name="IsActive" value="true" />
+                        <input type="hidden" name="IsActive" value="false" />
+                        <label class="form-check-label text-white small fw-semibold" for="editIsActive">Hesap Aktif (Sisteme giriş yapabilir)</label>
+                    </div>
+
+                    <div class="p-3 rounded-3 mb-3" style="background: rgba(245, 158, 11, 0.06); border: 1px solid rgba(245, 158, 11, 0.22);">
+                        <div class="small fw-semibold text-warning mb-2">
+                            <i class="bi bi-key-fill me-1"></i>Şifre Sıfırlama <span class="text-secondary fw-normal">(İsteğe bağlı)</span>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <div class="pos-misc-field-wrap">
+                                    <span class="pos-misc-field-icon"><i class="bi bi-lock"></i></span>
+                                    <input type="password" name="NewPassword" id="editNewPass" class="form-control pos-misc-field-input pe-5" minlength="6" placeholder="Yeni şifre" />
+                                    <button type="button" class="btn btn-link text-secondary position-absolute end-0 top-50 translate-middle-y px-2 py-0 text-decoration-none"
+                                            style="z-index: 5;" onclick="togglePassField('editNewPass', this)" title="Göster / Gizle">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="pos-misc-field-wrap">
+                                    <span class="pos-misc-field-icon"><i class="bi bi-lock-fill"></i></span>
+                                    <input type="password" name="ConfirmNewPassword" id="editConfirmNewPass" class="form-control pos-misc-field-input" minlength="6" placeholder="Şifre tekrar" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-2 border-top border-secondary border-opacity-25">
+                        <button type="button" class="btn-shelf-close" data-bs-dismiss="modal">
+                            <i class="bi bi-x-lg"></i>
+                            <span>Vazgeç</span>
+                        </button>
+                        <button type="submit" class="btn-form-submit px-4 py-2">
+                            <i class="bi bi-save2-fill"></i>
+                            <span>Değişiklikleri Kaydet</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 3: Hesap Durumu Değiştirme Onay Modalı (Pasife Al / Aktif Et) -->
+<div class="modal fade" id="toggleUserStatusModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+        <div class="modal-content qs-modal-card pos-misc-card">
+            <div class="modal-header qs-modal-header pos-misc-header py-3 px-3 w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div id="toggleStatusIconWrap" class="pos-misc-header-icon">
+                        <i id="toggleStatusIcon" class="bi bi-person-slash"></i>
+                    </div>
+                    <div>
+                        <h6 id="toggleStatusTitle" class="modal-title fw-bold text-white mb-0">Hesabı Pasife Al</h6>
+                        <small id="toggleStatusSub" class="text-secondary" style="font-size: 0.74rem;">Oturum ve giriş yetkisi değişikliği</small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn" data-bs-dismiss="modal" title="Kapat">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <form id="toggleStatusForm" asp-action="ToggleStatus" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="toggleStatusUserId" />
+                <div class="modal-body p-4">
+                    <div class="d-flex align-items-center gap-3 p-3 rounded-3 mb-3" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.16);">
+                        <div id="toggleStatusAvatar" class="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0 bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50"
+                             style="width: 42px; height: 42px; font-size: 0.9rem;">
+                            K
+                        </div>
+                        <div class="text-truncate">
+                            <div id="toggleStatusFullName" class="fw-bold text-white text-truncate">-</div>
+                            <div id="toggleStatusEmail" class="small text-secondary text-truncate">-</div>
+                        </div>
+                    </div>
+
+                    <div id="toggleStatusAlertBox" class="p-3 rounded-3 small mb-4" style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.28); color: #fca5a5;">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                        <span id="toggleStatusMessage">Bu hesabı pasife almak istediğinize emin misiniz?</span>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-2 border-top border-secondary border-opacity-25">
+                        <button type="button" class="btn-shelf-close" data-bs-dismiss="modal">
+                            <i class="bi bi-x-lg"></i>
+                            <span>Vazgeç</span>
+                        </button>
+                        <button type="submit" id="toggleStatusSubmitBtn" class="btn-form-submit px-4 py-2">
+                            <i id="toggleStatusSubmitIcon" class="bi bi-person-slash"></i>
+                            <span id="toggleStatusSubmitText">Pasife Al</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openEditCashierModal(btn) {
+            document.getElementById('editUserId').value = btn.dataset.id || '';
+            document.getElementById('editFullName').value = btn.dataset.fullname || '';
+            document.getElementById('editEmail').value = btn.dataset.email || '';
+            const editPhoneEl = document.getElementById('editPhone');
+            editPhoneEl.value = btn.dataset.phone || '';
+            editPhoneEl.dispatchEvent(new Event('input'));
+            document.getElementById('editIsActive').checked = btn.dataset.active === 'true';
+            document.getElementById('editNewPass').value = '';
+            document.getElementById('editConfirmNewPass').value = '';
+
+            const modal = new bootstrap.Modal(document.getElementById('editCashierModal'));
+            modal.show();
+        }
+
+        function attachTrPhoneValidator(inputId, hintId) {
+            const phoneInput = document.getElementById(inputId);
+            const phoneHint = document.getElementById(hintId);
+            if (!phoneInput) return;
+
+            phoneInput.addEventListener('input', function () {
+                let digits = (phoneInput.value || '').replace(/\D/g, '').slice(0, 11);
+                if (digits.length > 0 && digits[0] !== '0') {
+                    digits = ('0' + digits).slice(0, 11);
+                }
+                const parts = [];
+                if (digits.length > 0) parts.push(digits.slice(0, 4));
+                if (digits.length > 4) parts.push(digits.slice(4, 7));
+                if (digits.length > 7) parts.push(digits.slice(7, 9));
+                if (digits.length > 9) parts.push(digits.slice(9, 11));
+                phoneInput.value = parts.join(' ');
+
+                if (digits.length === 0) {
+                    phoneInput.setCustomValidity('Telefon numarası zorunludur.');
+                    if (phoneHint) {
+                        phoneHint.className = 'text-secondary d-block mt-1';
+                        phoneHint.textContent = '0 ile başlayan 11 haneli telefon numarası giriniz (Örn: 0532 123 45 67).';
+                    }
+                } else if (digits.length < 11) {
+                    phoneInput.setCustomValidity('Telefon numarası 11 haneli olmalıdır (Örn: 0532 123 45 67).');
+                    if (phoneHint) {
+                        phoneHint.className = 'text-warning d-block mt-1';
+                        phoneHint.textContent = `Eksik numara (${digits.length}/11 hane). Örn: 0532 123 45 67`;
+                    }
+                } else {
+                    phoneInput.setCustomValidity('');
+                    if (phoneHint) {
+                        phoneHint.className = 'text-success d-block mt-1';
+                        phoneHint.textContent = 'Geçerli telefon numarası formatı.';
+                    }
+                }
+            });
+        }
+
+        attachTrPhoneValidator('createCashierPhone', 'createCashierPhoneHint');
+        attachTrPhoneValidator('editPhone', 'editPhoneHint');
+
+        function openToggleStatusModal(btn) {
+            const id = btn.dataset.id || '';
+            const fullName = btn.dataset.fullname || '';
+            const email = btn.dataset.email || '';
+            const isCurrentlyActive = btn.dataset.active === 'true';
+
+            document.getElementById('toggleStatusUserId').value = id;
+            document.getElementById('toggleStatusFullName').textContent = fullName;
+            document.getElementById('toggleStatusEmail').textContent = email;
+
+            const initials = fullName.split(' ').filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join('') || 'P';
+            const avatar = document.getElementById('toggleStatusAvatar');
+            avatar.textContent = initials;
+
+            const iconWrap = document.getElementById('toggleStatusIconWrap');
+            const icon = document.getElementById('toggleStatusIcon');
+            const title = document.getElementById('toggleStatusTitle');
+            const alertBox = document.getElementById('toggleStatusAlertBox');
+            const msg = document.getElementById('toggleStatusMessage');
+            const submitBtn = document.getElementById('toggleStatusSubmitBtn');
+            const submitIcon = document.getElementById('toggleStatusSubmitIcon');
+            const submitText = document.getElementById('toggleStatusSubmitText');
+
+            if (isCurrentlyActive) {
+                title.textContent = 'Hesabı Pasife Al';
+                icon.className = 'bi bi-person-slash';
+                iconWrap.style.background = 'rgba(239, 68, 68, 0.16)';
+                iconWrap.style.borderColor = 'rgba(239, 68, 68, 0.35)';
+                iconWrap.style.color = '#f87171';
+                avatar.className = 'rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0 bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50';
+                alertBox.style.background = 'rgba(239, 68, 68, 0.08)';
+                alertBox.style.borderColor = 'rgba(239, 68, 68, 0.28)';
+                alertBox.style.color = '#fca5a5';
+                msg.innerHTML = 'Bu kasiyer hesabını <strong>pasife almak</strong> istediğinize emin misiniz? Açık oturumu anında kapatılacak ve tekrar aktif edilene kadar giriş yapamayacaktır.';
+                submitBtn.style.background = 'linear-gradient(135deg, #ef4444, #dc2626)';
+                submitBtn.style.boxShadow = '0 6px 18px rgba(239, 68, 68, 0.35)';
+                submitIcon.className = 'bi bi-person-slash';
+                submitText.textContent = 'Evet, Pasife Al';
+            } else {
+                title.textContent = 'Hesabı Aktif Et';
+                icon.className = 'bi bi-person-check-fill';
+                iconWrap.style.background = 'rgba(16, 185, 129, 0.16)';
+                iconWrap.style.borderColor = 'rgba(16, 185, 129, 0.35)';
+                iconWrap.style.color = '#34d399';
+                avatar.className = 'rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0 bg-success bg-opacity-25 text-success border border-success border-opacity-50';
+                alertBox.style.background = 'rgba(16, 185, 129, 0.08)';
+                alertBox.style.borderColor = 'rgba(16, 185, 129, 0.28)';
+                alertBox.style.color = '#6ee7b7';
+                msg.innerHTML = 'Bu kasiyer hesabını tekrar <strong>aktif etmek</strong> istediğinize emin misiniz? Kullanıcı mevcut şifresiyle sisteme yeniden giriş yapabilecektir.';
+                submitBtn.style.background = '';
+                submitBtn.style.boxShadow = '';
+                submitIcon.className = 'bi bi-person-check-fill';
+                submitText.textContent = 'Evet, Aktif Et';
+            }
+
+            const modal = new bootstrap.Modal(document.getElementById('toggleUserStatusModal'));
+            modal.show();
+        }
+
+        function togglePassField(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            const isPass = input.type === 'password';
+            input.type = isPass ? 'text' : 'password';
+            btn.innerHTML = isPass ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+        }
+    </script>
+}

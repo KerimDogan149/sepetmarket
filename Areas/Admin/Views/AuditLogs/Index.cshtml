@@ -1,0 +1,644 @@
+@model SepetMarket.Areas.Admin.Models.AdminAuditLogsIndexViewModel
+@using SepetMarket.Services
+@{
+    ViewData["Title"] = "Denetim & Güvenlik Kayıtları";
+    var isFiltered = !string.IsNullOrWhiteSpace(Model.Search)
+        || (!string.IsNullOrWhiteSpace(Model.ActorUserId) && Model.ActorUserId != "all")
+        || Model.Category != "all"
+        || Model.Severity != "all"
+        || Model.StartDate.HasValue
+        || Model.EndDate.HasValue;
+
+    static (string Label, string Icon, string Css) FormatCategory(string category) => category switch
+    {
+        AuditCategories.Subscription => ("Abonelik & Süre", "bi-calendar2-range", "audit-cat-sub"),
+        AuditCategories.Company => ("Mağaza", "bi-shop-window", "audit-cat-company"),
+        AuditCategories.User => ("Kullanıcı", "bi-people", "audit-cat-user"),
+        AuditCategories.Impersonation => ("Destek Erişimi", "bi-box-arrow-in-right", "audit-cat-imp"),
+        AuditCategories.Support => ("Destek Talebi", "bi-headset", "audit-cat-imp"),
+        AuditCategories.Auth => ("Oturum", "bi-shield-lock", "audit-cat-auth"),
+        _ => (category, "bi-journal-text", "audit-cat-auth")
+    };
+
+    static (string Label, string Css) FormatSeverity(string severity) => severity switch
+    {
+        AuditSeverities.Critical => ("Kritik", "audit-sev-critical"),
+        AuditSeverities.Warning => ("Uyarı", "audit-sev-warning"),
+        _ => ("Bilgi", "audit-sev-info")
+    };
+}
+
+<!-- 1. Hero Bandı + SHA-256 Zincir Bütünlüğü Rozeti -->
+<div class="card finance-hero-card mb-4">
+    <div class="card-body p-3 px-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="finance-hero-icon admin-hero-icon">
+                    <i class="bi bi-shield-lock-fill"></i>
+                </div>
+                <div>
+                    <h5 class="fw-bold text-white mb-1">
+                        Sistem Kurucusu · <span class="text-warning">Denetim &amp; Güvenlik Kayıtları</span>
+                    </h5>
+                    <small class="text-secondary" style="font-size: 0.78rem;">
+                        SuperAdmin ve sistem yöneticilerinin tüm kritik hareketleri değiştirilemez zincirle kaydedilir
+                    </small>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                @if (Model.ChainStatus.IsValid)
+                {
+                    <span class="audit-chain-pill audit-chain-ok"
+                          title="@Model.ChainStatus.CheckedCount kayıt SHA-256 hash zinciriyle doğrulandı — silme veya değişiklik tespit edilmedi.">
+                        <i class="bi bi-patch-check-fill"></i>
+                        <span>SHA-256 Zincir Doğrulandı (@Model.ChainStatus.CheckedCount kayıt)</span>
+                    </span>
+                }
+                else
+                {
+                    <span class="audit-chain-pill audit-chain-broken"
+                          title="@Model.ChainStatus.FailureReason">
+                        <i class="bi bi-exclamation-octagon-fill"></i>
+                        <span>Bütünlük İhlali! (#@Model.ChainStatus.FirstBrokenLogId)</span>
+                    </span>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (!Model.ChainStatus.IsValid)
+{
+    <div class="alert border border-danger border-opacity-50 mb-4 d-flex align-items-center gap-3"
+         style="background: rgba(239, 68, 68, 0.12); color: #fecaca; border-radius: 0.9rem;">
+        <i class="bi bi-exclamation-octagon-fill fs-4 text-danger flex-shrink-0"></i>
+        <div>
+            <strong class="d-block text-white">Veritabanı Log Zinciri Bozulmuş!</strong>
+            <small>@Model.ChainStatus.FailureReason</small>
+        </div>
+    </div>
+}
+
+<!-- 2. 4'lü KPI Kartları -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-cyan h-100" style="animation-delay: 0.04s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Toplam Denetim Kaydı</div>
+                    <h4 class="fw-bold mb-1 text-info font-monospace">@Model.TotalLogCount</h4>
+                    <small class="text-secondary">Son 24 saatte @Model.Last24HoursCount işlem</small>
+                </div>
+                <div class="stat-icon bg-info bg-opacity-25 text-info finance-kpi-icon">
+                    <i class="bi bi-journal-check"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <a asp-area="Admin" asp-controller="AuditLogs" asp-action="Index" asp-route-severity="@AuditSeverities.Critical"
+           class="card stat-card finance-kpi-card kpi-rose h-100 text-decoration-none" style="animation-delay: 0.1s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Kritik İşlemler</div>
+                    <h4 class="fw-bold mb-1 text-danger font-monospace">@Model.CriticalCount</h4>
+                    <small class="text-secondary">Mağaza, süre ve şifre değişiklikleri</small>
+                </div>
+                <div class="stat-icon bg-danger bg-opacity-25 text-danger finance-kpi-icon">
+                    <i class="bi bi-exclamation-diamond-fill"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <a asp-area="Admin" asp-controller="AuditLogs" asp-action="Index" asp-route-category="@AuditCategories.Impersonation"
+           class="card stat-card finance-kpi-card kpi-amber h-100 text-decoration-none" style="animation-delay: 0.16s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Destek Erişimleri</div>
+                    <h4 class="fw-bold mb-1 text-warning font-monospace">@Model.ImpersonationCount</h4>
+                    <small class="text-secondary">Mağaza ekranlarına yapılan girişler</small>
+                </div>
+                <div class="stat-icon bg-warning bg-opacity-25 text-warning finance-kpi-icon">
+                    <i class="bi bi-box-arrow-in-right"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-emerald h-100" style="animation-delay: 0.22s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">SuperAdmin Aktivitesi (7 Gün)</div>
+                    <h4 class="fw-bold mb-1 text-success font-monospace">@Model.PartnerLast7DaysCount</h4>
+                    <small class="text-secondary">SuperAdmin rolünün son 7 gün işlemi</small>
+                </div>
+                <div class="stat-icon bg-success bg-opacity-25 text-success finance-kpi-icon">
+                    <i class="bi bi-person-badge-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 3. Filtre Çubuğu -->
+<div class="card dark-panel-card mb-4">
+    <div class="card-body p-3">
+        <form method="get" asp-area="Admin" asp-controller="AuditLogs" asp-action="Index" id="auditFilterForm" class="row g-3 align-items-center">
+            <!-- 1. Satır: Arama, Yönetici, Kategori, Önem -->
+            <div class="col-12 col-lg-4">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon"><i class="bi bi-search"></i></span>
+                    <input type="text" name="search" value="@Model.Search" class="pos-capsule-input"
+                           placeholder="Mağaza, e-posta, özet veya IP ara..." autocomplete="off" />
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon icon-purple"><i class="bi bi-person-badge"></i></span>
+                    <select name="actorUserId" id="auditActorFilter" autocomplete="off">
+                        <option value="all" selected="@(string.IsNullOrWhiteSpace(Model.ActorUserId) || Model.ActorUserId == "all")">Tüm Yöneticiler</option>
+                        @foreach (var actor in Model.Actors)
+                        {
+                            <option value="@actor.UserId" selected="@(Model.ActorUserId == actor.UserId)">@actor.DisplayName</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon icon-amber"><i class="bi bi-tags"></i></span>
+                    <select name="category" id="auditCategoryFilter" autocomplete="off">
+                        <option value="all" selected="@(Model.Category == "all")">Tüm Kategoriler</option>
+                        <option value="@AuditCategories.Subscription" selected="@(Model.Category == AuditCategories.Subscription)">Abonelik &amp; Süre</option>
+                        <option value="@AuditCategories.Company" selected="@(Model.Category == AuditCategories.Company)">Mağaza</option>
+                        <option value="@AuditCategories.User" selected="@(Model.Category == AuditCategories.User)">Kullanıcı &amp; Şifre</option>
+                        <option value="@AuditCategories.Impersonation" selected="@(Model.Category == AuditCategories.Impersonation)">Destek Erişimi</option>
+                        <option value="@AuditCategories.Support" selected="@(Model.Category == AuditCategories.Support)">Destek Talebi</option>
+                        <option value="@AuditCategories.Auth" selected="@(Model.Category == AuditCategories.Auth)">Oturum</option>
+                    </select>
+                </div>
+            </div>
+            <div class="col-sm-12 col-lg-2">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon audit-icon-rose"><i class="bi bi-exclamation-diamond"></i></span>
+                    <select name="severity" id="auditSeverityFilter" autocomplete="off">
+                        <option value="all" selected="@(Model.Severity == "all")">Tüm Önemler</option>
+                        <option value="@AuditSeverities.Critical" selected="@(Model.Severity == AuditSeverities.Critical)">Kritik</option>
+                        <option value="@AuditSeverities.Warning" selected="@(Model.Severity == AuditSeverities.Warning)">Uyarı</option>
+                        <option value="@AuditSeverities.Info" selected="@(Model.Severity == AuditSeverities.Info)">Bilgi</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 2. Satır: Tarih Aralığı Kapsülü + Hızlı Tarih Seçimleri + Aksiyon Butonları -->
+            <div class="col-12 col-lg-5">
+                <div class="pos-field-capsule audit-date-range-capsule">
+                    <span class="pos-field-icon"><i class="bi bi-calendar3"></i></span>
+                    <input type="date" name="startDate" id="auditStartDate" value="@Model.StartDate?.ToString("yyyy-MM-dd")"
+                           class="audit-capsule-date" title="Başlangıç Tarihi" />
+                    <span class="audit-date-sep"><i class="bi bi-arrow-right-short"></i></span>
+                    <input type="date" name="endDate" id="auditEndDate" value="@Model.EndDate?.ToString("yyyy-MM-dd")"
+                           class="audit-capsule-date" title="Bitiş Tarihi" />
+                </div>
+            </div>
+            <div class="col-12 col-lg-auto d-flex align-items-center gap-2 flex-wrap">
+                <button type="button" class="audit-quick-date-btn" onclick="applyAuditQuickRange(0)">
+                    <i class="bi bi-calendar-event"></i><span>Bugün</span>
+                </button>
+                <button type="button" class="audit-quick-date-btn" onclick="applyAuditQuickRange(7)">
+                    <i class="bi bi-calendar-week"></i><span>Son 7 Gün</span>
+                </button>
+                <button type="button" class="audit-quick-date-btn" onclick="applyAuditQuickRange(30)">
+                    <i class="bi bi-calendar-month"></i><span>Son 30 Gün</span>
+                </button>
+            </div>
+            <div class="col-12 col-lg-auto ms-lg-auto d-flex justify-content-lg-end gap-2">
+                <button type="submit" class="btn-filter-submit">
+                    <i class="bi bi-funnel-fill"></i>
+                    <span>Filtrele</span>
+                </button>
+                @if (isFiltered)
+                {
+                    <a asp-area="Admin" asp-controller="AuditLogs" asp-action="Index" class="btn-filter-reset">
+                        <i class="bi bi-x-circle-fill"></i>
+                        <span>Temizle</span>
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 4. Denetim Kayıtları Tablosu -->
+<div class="card dark-panel-card finance-kpi-card kpi-cyan">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0" style="--bs-table-bg: transparent;">
+                <thead>
+                    <tr class="text-secondary small border-bottom border-secondary border-opacity-25">
+                        <th class="ps-4 py-3">Tarih &amp; Saat</th>
+                        <th class="py-3">İşlemi Yapan</th>
+                        <th class="py-3">Kategori &amp; Önem</th>
+                        <th class="py-3">Etkilenen Mağaza</th>
+                        <th class="py-3">İşlem Özeti</th>
+                        <th class="pe-4 py-3 text-end">Detay</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Logs.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-secondary">
+                                <i class="bi bi-shield-check fs-1 d-block mb-2 opacity-50"></i>
+                                Seçili kriterlere uygun denetim kaydı bulunamadı.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var log in Model.Logs)
+                        {
+                            var cat = FormatCategory(log.Category);
+                            var sev = FormatSeverity(log.Severity);
+                            var isOwnerActor = log.ActorRole == AppRoles.SystemOwner;
+                            var hasDiff = !string.IsNullOrWhiteSpace(log.OldValuesJson) || !string.IsNullOrWhiteSpace(log.NewValuesJson);
+
+                            <tr>
+                                <td class="ps-4 py-3 text-nowrap">
+                                    <div class="text-white small fw-semibold font-monospace">@log.CreatedAt.ToString("dd.MM.yyyy")</div>
+                                    <small class="text-secondary font-monospace" style="font-size: 0.72rem;">@log.CreatedAt.ToString("HH:mm:ss")</small>
+                                </td>
+                                <td class="py-3">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="fw-semibold text-white small">@log.ActorName</span>
+                                        <span class="badge @(isOwnerActor ? "audit-actor-owner" : "audit-actor-super")" style="font-size: 0.64rem;">
+                                            @(isOwnerActor ? "Kurucu" : "SuperAdmin")
+                                        </span>
+                                    </div>
+                                    <small class="text-secondary d-block" style="font-size: 0.72rem;">
+                                        @log.ActorEmail
+                                        @if (!string.IsNullOrWhiteSpace(log.IpAddress))
+                                        {
+                                            <span class="ms-1 font-monospace opacity-75">· @log.IpAddress</span>
+                                        }
+                                    </small>
+                                </td>
+                                <td class="py-3 text-nowrap">
+                                    <div class="d-flex align-items-center gap-1 flex-wrap">
+                                        <span class="audit-pill @cat.Css">
+                                            <i class="bi @cat.Icon"></i>@cat.Label
+                                        </span>
+                                        <span class="audit-pill @sev.Css">@sev.Label</span>
+                                    </div>
+                                </td>
+                                <td class="py-3 text-nowrap">
+                                    @if (log.TargetCompanyId.HasValue)
+                                    {
+                                        <a asp-area="Admin" asp-controller="Companies" asp-action="Details" asp-route-id="@log.TargetCompanyId.Value"
+                                           class="audit-store-chip">
+                                            <i class="bi bi-shop-window"></i>
+                                            <span>@(log.TargetCompanyName ?? $"Mağaza #{log.TargetCompanyId}")</span>
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-secondary small">—</span>
+                                    }
+                                </td>
+                                <td class="py-3" style="max-width: 380px;">
+                                    <div class="text-light small">@log.Summary</div>
+                                </td>
+                                <td class="pe-4 py-3 text-end">
+                                    <button type="button"
+                                            class="btn-action-details"
+                                            title="@(hasDiff ? "Eski / Yeni Farkı ve Teknik Detayı Gör" : "Teknik Detayı Gör")"
+                                            data-id="@log.Id"
+                                            data-date="@log.CreatedAt.ToString("dd.MM.yyyy HH:mm:ss")"
+                                            data-actor="@log.ActorName (@log.ActorEmail)"
+                                            data-role="@(isOwnerActor ? "Sistem Kurucusu (SystemOwner)" : "SuperAdmin")"
+                                            data-category="@cat.Label"
+                                            data-action="@log.Action"
+                                            data-severity="@sev.Label"
+                                            data-company="@(log.TargetCompanyName ?? "-")"
+                                            data-summary="@log.Summary"
+                                            data-ip="@(log.IpAddress ?? "-")"
+                                            data-ua="@(log.UserAgent ?? "-")"
+                                            data-hash="@log.RowHash"
+                                            data-old="@(log.OldValuesJson ?? "")"
+                                            data-new="@(log.NewValuesJson ?? "")"
+                                            onclick="openAuditDetailModal(this)">
+                                        <i class="bi @(hasDiff ? "bi-file-diff-fill" : "bi-eye-fill")"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @await Component.InvokeAsync("Pagination", Model.PagedLogs)
+    </div>
+</div>
+
+<!-- Detay & Eski/Yeni Fark Modalı -->
+<div class="modal fade" id="auditDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content qs-modal-card pos-misc-card">
+            <div class="modal-header qs-modal-header pos-misc-header py-3 px-4 w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="pos-misc-header-icon"><i class="bi bi-shield-check"></i></div>
+                    <div>
+                        <h6 class="modal-title fw-bold text-white mb-0">Denetim Kaydı Detayı <span id="adId" class="text-info font-monospace"></span></h6>
+                        <small id="adDate" class="text-secondary font-monospace" style="font-size: 0.74rem;"></small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn" data-bs-dismiss="modal" title="Kapat"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="p-3 rounded-3 mb-3" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.18);">
+                    <div class="text-secondary small mb-1">İşlem Özeti</div>
+                    <div id="adSummary" class="text-white fw-semibold"></div>
+                </div>
+
+                <div class="row g-2 mb-3 small">
+                    <div class="col-md-6">
+                        <div class="p-2 px-3 rounded-3" style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(148, 163, 184, 0.12);">
+                            <span class="text-secondary d-block" style="font-size: 0.72rem;">İşlemi Yapan</span>
+                            <span id="adActor" class="text-white fw-semibold"></span>
+                            <small id="adRole" class="text-secondary d-block" style="font-size: 0.72rem;"></small>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="p-2 px-3 rounded-3" style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(148, 163, 184, 0.12);">
+                            <span class="text-secondary d-block" style="font-size: 0.72rem;">Kategori / Aksiyon / Mağaza</span>
+                            <span id="adMeta" class="text-info fw-semibold"></span>
+                            <small id="adCompany" class="text-secondary d-block" style="font-size: 0.72rem;"></small>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="adDiffSection" class="row g-3 mb-3" style="display: none;">
+                    <div class="col-md-6" id="adOldCol">
+                        <div class="p-3 rounded-3 h-100" style="background: rgba(239, 68, 68, 0.06); border: 1px solid rgba(248, 113, 113, 0.25);">
+                            <div class="small fw-bold text-danger mb-2"><i class="bi bi-dash-circle me-1"></i>Önceki Değerler</div>
+                            <dl id="adOldList" class="row g-1 mb-0 small"></dl>
+                        </div>
+                    </div>
+                    <div class="col-md-6" id="adNewCol">
+                        <div class="p-3 rounded-3 h-100" style="background: rgba(16, 185, 129, 0.06); border: 1px solid rgba(52, 211, 153, 0.25);">
+                            <div class="small fw-bold text-success mb-2"><i class="bi bi-plus-circle me-1"></i>Yeni Değerler</div>
+                            <dl id="adNewList" class="row g-1 mb-0 small"></dl>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-3 small" style="background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.14);">
+                    <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+                        <span class="text-secondary">IP Adresi: <strong id="adIp" class="text-light font-monospace"></strong></span>
+                        <span class="text-secondary">SHA-256 İmza: <code id="adHash" class="text-info"></code></span>
+                    </div>
+                    <div class="text-secondary text-truncate" style="font-size: 0.72rem;" id="adUa"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .audit-chain-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.42rem 0.85rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+    }
+    .audit-chain-ok {
+        background: rgba(16, 185, 129, 0.16);
+        color: #34d399;
+        border: 1px solid rgba(52, 211, 153, 0.42);
+    }
+    .audit-chain-broken {
+        background: rgba(239, 68, 68, 0.2);
+        color: #fca5a5;
+        border: 1px solid rgba(248, 113, 113, 0.5);
+    }
+    .audit-icon-rose {
+        background: rgba(244, 63, 94, 0.16) !important;
+        color: #fb7185 !important;
+        border-color: rgba(244, 63, 94, 0.35) !important;
+    }
+    .audit-date-range-capsule {
+        gap: 0.45rem;
+        padding-right: 0.75rem;
+    }
+    .audit-capsule-date {
+        flex: 1 1 0;
+        min-width: 0;
+        background: transparent;
+        border: none;
+        outline: none;
+        color: #f1f5f9;
+        font-size: 0.84rem;
+        font-weight: 500;
+        font-family: var(--bs-font-monospace);
+        color-scheme: dark;
+    }
+    .audit-capsule-date::-webkit-calendar-picker-indicator {
+        opacity: 0.7;
+        cursor: pointer;
+        filter: brightness(1.15);
+    }
+    .audit-date-sep {
+        color: #64748b;
+        font-size: 1.05rem;
+        display: inline-flex;
+        align-items: center;
+        flex-shrink: 0;
+    }
+    .audit-quick-date-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.45rem 0.78rem;
+        border-radius: 0.68rem;
+        background: rgba(15, 23, 42, 0.75);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        color: #cbd5e1;
+        font-size: 0.78rem;
+        font-weight: 600;
+        transition: all 0.18s ease;
+        cursor: pointer;
+    }
+    .audit-quick-date-btn:hover {
+        background: rgba(56, 189, 248, 0.14);
+        border-color: rgba(56, 189, 248, 0.45);
+        color: #ffffff;
+        transform: translateY(-1px);
+    }
+    .audit-actor-owner {
+        background: rgba(245, 158, 11, 0.2);
+        color: #fde68a;
+        border: 1px solid rgba(251, 191, 36, 0.45);
+    }
+    .audit-actor-super {
+        background: rgba(168, 85, 247, 0.2);
+        color: #d8b4fe;
+        border: 1px solid rgba(192, 132, 252, 0.45);
+    }
+    .audit-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.22rem 0.56rem;
+        border-radius: 0.45rem;
+        font-size: 0.72rem;
+        font-weight: 600;
+    }
+    .audit-cat-sub { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.35); }
+    .audit-cat-company { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.32); }
+    .audit-cat-user { background: rgba(168, 85, 247, 0.16); color: #d8b4fe; border: 1px solid rgba(192, 132, 252, 0.35); }
+    .audit-cat-imp { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
+    .audit-cat-auth { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.28); }
+    .audit-sev-critical { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.42); }
+    .audit-sev-warning { background: rgba(245, 158, 11, 0.14); color: #fcd34d; border: 1px solid rgba(251, 191, 36, 0.32); }
+    .audit-sev-info { background: rgba(148, 163, 184, 0.1); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.22); }
+    .audit-store-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.38rem;
+        padding: 0.25rem 0.58rem;
+        border-radius: 0.5rem;
+        background: rgba(148, 163, 184, 0.09);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        color: #e2e8f0;
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-decoration: none;
+    }
+    .audit-store-chip:hover {
+        background: rgba(148, 163, 184, 0.18);
+        color: #ffffff;
+    }
+</style>
+
+@section Scripts {
+    <script>
+        function applyAuditQuickRange(daysBack) {
+            const toIso = (d) => {
+                const y = d.getFullYear();
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${y}-${m}-${day}`;
+            };
+            const end = new Date();
+            const start = new Date();
+            if (daysBack > 0) {
+                start.setDate(end.getDate() - daysBack + 1);
+            }
+            const startEl = document.getElementById('auditStartDate');
+            const endEl = document.getElementById('auditEndDate');
+            if (startEl) startEl.value = toIso(start);
+            if (endEl) endEl.value = toIso(end);
+            document.getElementById('auditFilterForm')?.submit();
+        }
+
+        function renderJsonDl(containerId, jsonStr, compareJsonStr) {
+            const dl = document.getElementById(containerId);
+            if (!dl) return false;
+            dl.innerHTML = '';
+            if (!jsonStr) return false;
+
+            try {
+                const obj = JSON.parse(jsonStr);
+                const other = compareJsonStr ? JSON.parse(compareJsonStr) : null;
+                const keys = Object.keys(obj);
+                if (keys.length === 0) return false;
+
+                keys.forEach(k => {
+                    const val = obj[k] === null || obj[k] === undefined || obj[k] === '' ? '-' : String(obj[k]);
+                    const changed = other && String(other[k] ?? '-') !== val;
+                    const dt = document.createElement('dt');
+                    dt.className = 'col-5 text-secondary fw-normal';
+                    dt.textContent = k;
+
+                    const dd = document.createElement('dd');
+                    dd.className = 'col-7 mb-1 ' + (changed ? 'text-warning fw-bold' : 'text-light');
+                    dd.textContent = val;
+
+                    dl.appendChild(dt);
+                    dl.appendChild(dd);
+                });
+                return true;
+            } catch {
+                return false;
+            }
+        }
+
+        function openAuditDetailModal(btn) {
+            document.getElementById('adId').textContent = '#' + (btn.dataset.id || '');
+            document.getElementById('adDate').textContent = btn.dataset.date || '';
+            document.getElementById('adSummary').textContent = btn.dataset.summary || '';
+            document.getElementById('adActor').textContent = btn.dataset.actor || '';
+            document.getElementById('adRole').textContent = btn.dataset.role || '';
+            document.getElementById('adMeta').textContent = `${btn.dataset.category || ''} · ${btn.dataset.action || ''} (${btn.dataset.severity || ''})`;
+            document.getElementById('adCompany').textContent = 'Mağaza: ' + (btn.dataset.company || '-');
+            document.getElementById('adIp').textContent = btn.dataset.ip || '-';
+            const hash = btn.dataset.hash || '';
+            document.getElementById('adHash').textContent = hash.length > 20 ? hash.slice(0, 20) + '…' : hash;
+            document.getElementById('adHash').title = hash;
+            document.getElementById('adUa').textContent = 'Tarayıcı: ' + (btn.dataset.ua || '-');
+
+            const oldJson = btn.dataset.old || '';
+            const newJson = btn.dataset.new || '';
+            const hasOld = renderJsonDl('adOldList', oldJson, newJson);
+            const hasNew = renderJsonDl('adNewList', newJson, oldJson);
+
+            const diffSec = document.getElementById('adDiffSection');
+            const oldCol = document.getElementById('adOldCol');
+            const newCol = document.getElementById('adNewCol');
+
+            if (hasOld || hasNew) {
+                diffSec.style.display = '';
+                oldCol.style.display = hasOld ? '' : 'none';
+                newCol.style.display = hasNew ? '' : 'none';
+                oldCol.className = hasOld && hasNew ? 'col-md-6' : 'col-12';
+                newCol.className = hasOld && hasNew ? 'col-md-6' : 'col-12';
+            } else {
+                diffSec.style.display = 'none';
+            }
+
+            new bootstrap.Modal(document.getElementById('auditDetailModal')).show();
+        }
+
+        (function () {
+            const actorEl = document.getElementById('auditActorFilter');
+            if (actorEl) {
+                new TomSelect(actorEl, {
+                    dropdownParent: 'body',
+                    create: false,
+                    allowEmptyOption: true,
+                    onItemAdd: function () { this.setTextboxValue(''); this.blur(); }
+                });
+            }
+            ['auditCategoryFilter', 'auditSeverityFilter'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    new TomSelect(el, {
+                        dropdownParent: 'body',
+                        create: false,
+                        controlInput: null,
+                        allowEmptyOption: false
+                    });
+                }
+            });
+        })();
+    </script>
+}

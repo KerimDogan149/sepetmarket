@@ -1,0 +1,855 @@
+@model SepetMarket.Areas.Admin.Models.AdminUsersIndexViewModel
+@{
+    ViewData["Title"] = "Global Kullanıcı Yönetimi";
+    var isFiltered = !string.IsNullOrWhiteSpace(Model.Search) || Model.CompanyIdFilter.HasValue || Model.RoleFilter != "all";
+}
+
+<!-- 1. Hero Bandı -->
+<div class="card finance-hero-card mb-4">
+    <div class="card-body p-3 px-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="finance-hero-icon admin-hero-icon">
+                    <i class="bi bi-people-fill"></i>
+                </div>
+                <div>
+                    <h5 class="fw-bold text-white mb-1">
+                        Tüm Sistem Kullanıcıları · <span class="text-info">@Model.ActiveUsers / @Model.TotalUsers Aktif</span>
+                    </h5>
+                    <small class="text-secondary" style="font-size: 0.78rem;">
+                        Tüm mağazalardaki yönetici ve kasiyerleri yönetin, yeni hesap ekleyin veya şifre sıfırlayın
+                    </small>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button" class="btn-form-submit px-3 py-2"
+                        data-bs-toggle="modal" data-bs-target="#adminCreateUserModal">
+                    <i class="bi bi-person-plus-fill"></i>
+                    <span>Yeni Kullanıcı Ekle</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. 4'lü KPI Kartları -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-cyan h-100" style="animation-delay: 0.04s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Toplam Kullanıcı</div>
+                    <h4 class="fw-bold mb-1 text-white font-monospace">@Model.TotalUsers</h4>
+                    <small class="text-secondary">Tüm mağazalarda kayıtlı</small>
+                </div>
+                <div class="stat-icon bg-info bg-opacity-25 text-info finance-kpi-icon">
+                    <i class="bi bi-people-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-emerald h-100" style="animation-delay: 0.1s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Aktif Hesap</div>
+                    <h4 class="fw-bold mb-1 text-success font-monospace">@Model.ActiveUsers</h4>
+                    <small class="text-secondary">Sisteme erişimi açık</small>
+                </div>
+                <div class="stat-icon bg-success bg-opacity-25 text-success finance-kpi-icon">
+                    <i class="bi bi-person-check-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-amber h-100" style="animation-delay: 0.16s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Mağaza Yöneticisi</div>
+                    <h4 class="fw-bold mb-1 text-warning font-monospace">@Model.CompanyAdminCount</h4>
+                    <small class="text-secondary">Mağaza yönetim yetkili</small>
+                </div>
+                <div class="stat-icon bg-warning bg-opacity-25 text-warning finance-kpi-icon">
+                    <i class="bi bi-shield-check"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-cyan h-100" style="animation-delay: 0.22s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Kasiyer</div>
+                    <h4 class="fw-bold mb-1 text-info font-monospace">@Model.CashierCount</h4>
+                    <small class="text-secondary">POS ve kasa satış yetkili</small>
+                </div>
+                <div class="stat-icon bg-primary bg-opacity-25 text-primary finance-kpi-icon">
+                    <i class="bi bi-pc-display-horizontal"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 3. Filtre Çubuğu -->
+<div class="card dark-panel-card mb-4">
+    <div class="card-body p-3">
+        <form method="get" asp-area="Admin" asp-controller="Users" asp-action="Index" class="row g-3 align-items-center">
+            <div class="col-12 col-lg-4">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon"><i class="bi bi-search"></i></span>
+                    <input type="text" name="search" value="@Model.Search" class="pos-capsule-input"
+                           placeholder="Ad soyad, e-posta, telefon veya mağaza ara..." autocomplete="off" />
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon"><i class="bi bi-shop-window"></i></span>
+                    <select name="companyId" id="adminUsersCompanyFilter" autocomplete="off">
+                        <option value="">Tüm Mağazalar</option>
+                        @foreach (var c in Model.Companies)
+                        {
+                            <option value="@c.Id" selected="@(Model.CompanyIdFilter == c.Id)">@c.Name (@c.Code)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-2">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon icon-purple"><i class="bi bi-shield"></i></span>
+                    <select name="role" id="adminUsersRoleFilter" autocomplete="off">
+                        <option value="all" selected="@(Model.RoleFilter == "all")">Tüm Roller</option>
+                        @if (Model.IsSystemOwnerView)
+                        {
+                            <option value="@AppRoles.SystemOwner" selected="@(Model.RoleFilter == AppRoles.SystemOwner)">Sistem Kurucusu</option>
+                        }
+                        <option value="@AppRoles.SuperAdmin" selected="@(Model.RoleFilter == AppRoles.SuperAdmin)">SuperAdmin</option>
+                        <option value="@AppRoles.CompanyAdmin" selected="@(Model.RoleFilter == AppRoles.CompanyAdmin)">Mağaza Yöneticisi</option>
+                        <option value="@AppRoles.Cashier" selected="@(Model.RoleFilter == AppRoles.Cashier)">Kasiyer</option>
+                    </select>
+                </div>
+            </div>
+            <div class="col-12 col-lg-auto ms-lg-auto d-flex justify-content-lg-end gap-2">
+                <button type="submit" class="btn-filter-submit">
+                    <i class="bi bi-funnel-fill"></i>
+                    <span>Filtrele</span>
+                </button>
+                @if (isFiltered)
+                {
+                    <a asp-area="Admin" asp-controller="Users" asp-action="Index" class="btn-filter-reset">
+                        <i class="bi bi-x-circle-fill"></i>
+                        <span>Temizle</span>
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 4. Kullanıcılar Tablosu -->
+<div class="card dark-panel-card finance-kpi-card kpi-cyan">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0" style="--bs-table-bg: transparent;">
+                <thead>
+                    <tr class="text-secondary small border-bottom border-secondary border-opacity-25">
+                        <th class="ps-4 py-3">Kullanıcı</th>
+                        <th class="py-3">E-Posta Adresi</th>
+                        <th class="py-3">Bağlı Mağaza</th>
+                        <th class="py-3">Rol</th>
+                        <th class="py-3">Kayıt</th>
+                        <th class="py-3 text-center">Durum</th>
+                        <th class="pe-4 py-3 text-end">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Users.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center py-5 text-secondary">
+                                <i class="bi bi-people fs-1 d-block mb-2 opacity-50"></i>
+                                Eşleşen kullanıcı bulunamadı.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var u in Model.Users)
+                        {
+                            var isOwnerRow = u.Role == AppRoles.SystemOwner;
+                            var isSuperRow = u.Role == AppRoles.SuperAdmin;
+                            var isCompanyAdminRow = u.Role == AppRoles.CompanyAdmin;
+                            var canManageRow = !u.IsCurrentUser && !isOwnerRow && (!isSuperRow || Model.IsSystemOwnerView);
+                            var initials = string.Concat(
+                                u.FullName
+                                    .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                                    .Take(2)
+                                    .Select(s => char.ToUpperInvariant(s[0])));
+                            if (string.IsNullOrWhiteSpace(initials)) initials = "K";
+
+                            var avatarCls = isOwnerRow
+                                ? "admin-avatar-owner"
+                                : (isSuperRow
+                                    ? "admin-avatar-super"
+                                    : (isCompanyAdminRow
+                                        ? "bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50"
+                                        : "bg-info bg-opacity-25 text-info border border-info border-opacity-50"));
+
+                            <tr>
+                                <td class="ps-4 py-3">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0 @avatarCls"
+                                             style="width: 38px; height: 38px; font-size: 0.82rem;">
+                                            @initials
+                                        </div>
+                                        <div>
+                                            <div class="fw-bold text-white d-flex align-items-center gap-1">
+                                                <span>@u.FullName</span>
+                                                @if (u.IsCurrentUser)
+                                                {
+                                                    <span class="badge rounded-pill admin-self-pill" style="font-size: 0.64rem;">Siz</span>
+                                                }
+                                            </div>
+                                            @if (!string.IsNullOrWhiteSpace(u.PhoneNumber))
+                                            {
+                                                <small class="text-secondary font-monospace" style="font-size: 0.74rem;">
+                                                    <i class="bi bi-telephone me-1"></i>@u.PhoneNumber
+                                                </small>
+                                            }
+                                            else
+                                            {
+                                                <small class="text-secondary opacity-50" style="font-size: 0.72rem;">Telefon kayıtlı değil</small>
+                                            }
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="py-3">
+                                    <div class="d-inline-flex align-items-center gap-2 px-2 py-1 rounded-3"
+                                         style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.2);">
+                                        <i class="bi bi-envelope text-info small"></i>
+                                        <span class="text-light small">@u.Email</span>
+                                        <button type="button" class="btn btn-link p-0 text-secondary text-decoration-none ms-1"
+                                                onclick="copyAdminUserEmail('@u.Email', this)" title="E-postayı kopyala">
+                                            <i class="bi bi-clipboard small"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                                <td class="py-3">
+                                    @if (u.CompanyId.HasValue)
+                                    {
+                                        <a asp-area="Admin" asp-controller="Companies" asp-action="Details" asp-route-id="@u.CompanyId.Value"
+                                           class="admin-store-link-chip">
+                                            <i class="bi bi-shop-window"></i>
+                                            <span>@u.CompanyName</span>
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span class="admin-store-system-chip">
+                                            <i class="bi bi-globe2"></i>
+                                            <span>Sistem Yönetimi</span>
+                                        </span>
+                                    }
+                                </td>
+                                <td class="py-3">
+                                    @if (isOwnerRow)
+                                    {
+                                        <span class="badge admin-role-badge admin-role-owner">
+                                            <i class="bi bi-award-fill me-1"></i>Sistem Kurucusu
+                                        </span>
+                                    }
+                                    else if (isSuperRow)
+                                    {
+                                        <span class="badge admin-role-badge admin-role-super">
+                                            <i class="bi bi-stars me-1"></i>SuperAdmin
+                                        </span>
+                                    }
+                                    else if (isCompanyAdminRow)
+                                    {
+                                        <span class="badge admin-role-badge admin-role-manager">
+                                            <i class="bi bi-shield-check me-1"></i>Mağaza Yöneticisi
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge admin-role-badge admin-role-cashier">
+                                            <i class="bi bi-pc-display-horizontal me-1"></i>Kasiyer
+                                        </span>
+                                    }
+                                </td>
+                                <td class="py-3">
+                                    <span class="sale-date-pill">
+                                        <i class="bi bi-calendar3"></i>
+                                        <span>@u.CreatedAt.ToString("dd.MM.yyyy")</span>
+                                    </span>
+                                </td>
+                                <td class="py-3 text-center">
+                                    @if (u.IsActive)
+                                    {
+                                        <span class="badge rounded-pill bg-success bg-opacity-25 text-success border border-success border-opacity-30 px-2 py-1">
+                                            <i class="bi bi-circle-fill me-1" style="font-size: 0.48rem;"></i>Aktif
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill bg-danger bg-opacity-25 text-danger border border-danger border-opacity-30 px-2 py-1">
+                                            <i class="bi bi-slash-circle me-1"></i>Pasif
+                                        </span>
+                                    }
+                                </td>
+                                <td class="pe-4 py-3 text-end">
+                                    <div class="d-inline-flex align-items-center gap-2">
+                                        @if (u.IsCurrentUser)
+                                        {
+                                            <a asp-area="" asp-controller="Account" asp-action="Profile" class="btn-action-details" title="Profil & Şifre Ayarlarım">
+                                                <i class="bi bi-person-gear"></i>
+                                            </a>
+                                        }
+                                        else if (canManageRow)
+                                        {
+                                            <button type="button" class="btn-action-edit" title="Düzenle / Şifre Sıfırla"
+                                                    data-id="@u.Id"
+                                                    data-companyid="@(u.CompanyId ?? 0)"
+                                                    data-role="@u.Role"
+                                                    data-fullname="@u.FullName"
+                                                    data-email="@u.Email"
+                                                    data-phone="@(u.PhoneNumber ?? "")"
+                                                    data-active="@(u.IsActive ? "true" : "false")"
+                                                    onclick="openAdminEditUserModal(this)">
+                                                <i class="bi bi-pencil-square"></i>
+                                            </button>
+                                            <button type="button"
+                                                    class="btn-action-toggle @(u.IsActive ? "toggle-active" : "toggle-zero-stock")"
+                                                    data-id="@u.Id"
+                                                    data-fullname="@u.FullName"
+                                                    data-email="@u.Email"
+                                                    data-active="@(u.IsActive ? "true" : "false")"
+                                                    onclick="openAdminToggleUserModal(this)"
+                                                    title="@(u.IsActive ? "Hesap Aktif — Pasife Al" : "Hesap Pasif — Aktif Et")">
+                                                <i class="bi @(u.IsActive ? "bi-person-check-fill" : "bi-person-slash")"></i>
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary bg-opacity-25 text-secondary px-2 py-1" title="Yetki Korumalı Hesap">
+                                                <i class="bi bi-lock-fill"></i>
+                                            </span>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Sayfalama Component (Max 10 Kullanıcı / Sayfa) -->
+        @await Component.InvokeAsync("Pagination", Model.PagedUsers)
+    </div>
+</div>
+
+<!-- Modal 1: Yeni Kullanıcı Ekle -->
+<div class="modal fade" id="adminCreateUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 500px;">
+        <div class="modal-content qs-modal-card pos-misc-card">
+            <div class="modal-header qs-modal-header pos-misc-header py-3 px-3 w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="pos-misc-header-icon"><i class="bi bi-person-plus-fill"></i></div>
+                    <div>
+                        <h6 class="modal-title fw-bold text-white mb-0">Yeni Mağaza Kullanıcısı Ekle</h6>
+                        <small class="text-secondary" style="font-size: 0.74rem;">Seçili mağazaya Yönetici veya Kasiyer tanımlayın</small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn" data-bs-dismiss="modal" title="Kapat"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <form asp-area="Admin" asp-controller="Users" asp-action="Create" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-body p-4">
+                    <div class="mb-3" id="adminCreateCompanyGroup">
+                        <label class="form-label small text-secondary fw-semibold mb-1">
+                            <i class="bi bi-shop-window text-info me-1"></i>Mağaza *
+                        </label>
+                        <select name="CompanyId" id="adminCreateUserCompany" required autocomplete="off">
+                            @foreach (var c in Model.Companies)
+                            {
+                                <option value="@c.Id" selected="@(Model.CompanyIdFilter == c.Id)">@c.Name (@c.Code)</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">
+                            <i class="bi bi-shield-check text-warning me-1"></i>Rol *
+                        </label>
+                        <select name="Role" id="adminCreateUserRole" required autocomplete="off">
+                            @if (Model.IsSystemOwnerView)
+                            {
+                                <option value="@AppRoles.SuperAdmin">SuperAdmin</option>
+                            }
+                            <option value="@AppRoles.CompanyAdmin">Mağaza Yöneticisi</option>
+                            <option value="@AppRoles.Cashier" selected>Kasiyer</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">Ad Soyad *</label>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-person-vcard"></i></span>
+                            <input type="text" name="FullName" class="form-control pos-misc-field-input" required minlength="3" maxlength="100" placeholder="Ad Soyad" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">E-Posta Adresi *</label>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-envelope"></i></span>
+                            <input type="email" name="Email" class="form-control pos-misc-field-input" required placeholder="kullanici@magaza.com" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">Telefon *</label>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-telephone"></i></span>
+                            <input type="tel" name="PhoneNumber" id="adminCreateUserPhone" inputmode="numeric"
+                                   class="form-control pos-misc-field-input font-monospace" required maxlength="14"
+                                   pattern="^0\d{3}\s?\d{3}\s?\d{2}\s?\d{2}$"
+                                   title="0 ile başlayan 11 haneli telefon numarası giriniz (Örn: 0532 123 45 67)"
+                                   placeholder="05XX XXX XX XX" />
+                        </div>
+                        <small id="adminCreateUserPhoneHint" class="text-secondary d-block mt-1" style="font-size: 0.72rem;">
+                            0 ile başlayan 11 haneli telefon numarası giriniz.
+                        </small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">Şifre *</label>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-key-fill"></i></span>
+                            <input type="password" name="Password" id="adminCreateUserPass" class="form-control pos-misc-field-input pe-5" required minlength="6" placeholder="En az 6 karakter" />
+                            <button type="button" class="btn btn-link text-secondary position-absolute end-0 top-50 translate-middle-y px-2 py-0 text-decoration-none"
+                                    style="z-index: 5;" onclick="toggleUserPass('adminCreateUserPass', this)"><i class="bi bi-eye"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-2 border-top border-secondary border-opacity-25">
+                        <button type="button" class="btn-shelf-close" data-bs-dismiss="modal"><i class="bi bi-x-lg"></i><span>Vazgeç</span></button>
+                        <button type="submit" class="btn-form-submit px-4 py-2"><i class="bi bi-check-circle-fill"></i><span>Kullanıcıyı Oluştur</span></button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 2: Kullanıcı Düzenle -->
+<div class="modal fade" id="adminEditUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 500px;">
+        <div class="modal-content qs-modal-card pos-misc-card">
+            <div class="modal-header qs-modal-header pos-misc-header py-3 px-3 w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="pos-misc-header-icon"><i class="bi bi-pencil-square"></i></div>
+                    <div>
+                        <h6 class="modal-title fw-bold text-white mb-0">Kullanıcı Bilgilerini Düzenle</h6>
+                        <small class="text-secondary" style="font-size: 0.74rem;">Mağaza, rol, iletişim ve isteğe bağlı şifre sıfırlama</small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn" data-bs-dismiss="modal" title="Kapat"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <form asp-area="Admin" asp-controller="Users" asp-action="Edit" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" id="adminEditUserId" />
+                <div class="modal-body p-4">
+                    <div class="mb-3" id="adminEditCompanyGroup">
+                        <label class="form-label small text-secondary fw-semibold mb-1">
+                            <i class="bi bi-shop-window text-info me-1"></i>Mağaza *
+                        </label>
+                        <select name="CompanyId" id="adminEditUserCompany" required autocomplete="off">
+                            @foreach (var c in Model.Companies)
+                            {
+                                <option value="@c.Id">@c.Name (@c.Code)</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">
+                            <i class="bi bi-shield-check text-warning me-1"></i>Rol *
+                        </label>
+                        <select name="Role" id="adminEditUserRole" required autocomplete="off">
+                            @if (Model.IsSystemOwnerView)
+                            {
+                                <option value="@AppRoles.SuperAdmin">SuperAdmin</option>
+                            }
+                            <option value="@AppRoles.CompanyAdmin">Mağaza Yöneticisi</option>
+                            <option value="@AppRoles.Cashier">Kasiyer</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">Ad Soyad *</label>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-person-vcard"></i></span>
+                            <input type="text" name="FullName" id="adminEditUserFullName" class="form-control pos-misc-field-input" required minlength="3" maxlength="100" placeholder="Ad Soyad" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">E-Posta Adresi *</label>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-envelope"></i></span>
+                            <input type="email" name="Email" id="adminEditUserEmail" class="form-control pos-misc-field-input" required placeholder="kullanici@magaza.com" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary fw-semibold mb-1">Telefon *</label>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-telephone"></i></span>
+                            <input type="tel" name="PhoneNumber" id="adminEditUserPhone" inputmode="numeric"
+                                   class="form-control pos-misc-field-input font-monospace" required maxlength="14"
+                                   pattern="^0\d{3}\s?\d{3}\s?\d{2}\s?\d{2}$"
+                                   title="0 ile başlayan 11 haneli telefon numarası giriniz (Örn: 0532 123 45 67)"
+                                   placeholder="05XX XXX XX XX" />
+                        </div>
+                        <small id="adminEditUserPhoneHint" class="text-secondary d-block mt-1" style="font-size: 0.72rem;">
+                            0 ile başlayan 11 haneli telefon numarası giriniz.
+                        </small>
+                    </div>
+
+                    <div class="form-check form-switch d-flex align-items-center gap-2 ps-0 mb-3">
+                        <input class="form-check-input ms-0" type="checkbox" role="switch" id="adminEditUserActive" name="IsActive" value="true" />
+                        <input type="hidden" name="IsActive" value="false" />
+                        <label class="form-check-label text-white small fw-semibold mb-0" for="adminEditUserActive" style="cursor: pointer;">Hesap Aktif (Sisteme giriş yapabilir)</label>
+                    </div>
+
+                    <div class="p-3 rounded-3 mb-3" style="background: rgba(245, 158, 11, 0.06); border: 1px solid rgba(245, 158, 11, 0.22);">
+                        <div class="small fw-semibold text-warning mb-2">
+                            <i class="bi bi-key-fill me-1"></i>Şifre Sıfırlama <span class="text-secondary fw-normal">(İsteğe bağlı)</span>
+                        </div>
+                        <div class="pos-misc-field-wrap">
+                            <span class="pos-misc-field-icon"><i class="bi bi-lock"></i></span>
+                            <input type="password" name="NewPassword" id="adminEditUserPass" class="form-control pos-misc-field-input pe-5" minlength="6" placeholder="Yeni şifre (boş bırakılabilir)" />
+                            <button type="button" class="btn btn-link text-secondary position-absolute end-0 top-50 translate-middle-y px-2 py-0 text-decoration-none"
+                                    style="z-index: 5;" onclick="toggleUserPass('adminEditUserPass', this)"><i class="bi bi-eye"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-2 border-top border-secondary border-opacity-25">
+                        <button type="button" class="btn-shelf-close" data-bs-dismiss="modal"><i class="bi bi-x-lg"></i><span>Vazgeç</span></button>
+                        <button type="submit" class="btn-form-submit px-4 py-2"><i class="bi bi-save2-fill"></i><span>Değişiklikleri Kaydet</span></button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 3: Kullanıcı Durumu Onay Modalı -->
+<div class="modal fade" id="adminToggleUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 430px;">
+        <div class="modal-content qs-modal-card pos-misc-card">
+            <div class="modal-header qs-modal-header pos-misc-header py-3 px-3 w-100 d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <div id="adminToggleUWrap" class="pos-misc-header-icon"><i id="adminToggleUIcon" class="bi bi-person-slash"></i></div>
+                    <div>
+                        <h6 id="adminToggleUTitle" class="modal-title fw-bold text-white mb-0">Hesabı Pasife Al</h6>
+                        <small class="text-secondary" style="font-size: 0.74rem;">Hesap erişim değişikliği</small>
+                    </div>
+                </div>
+                <button type="button" class="qs-modal-close-btn" data-bs-dismiss="modal" title="Kapat"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <form asp-area="Admin" asp-controller="Users" asp-action="ToggleStatus" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="adminToggleUId" />
+                <div class="modal-body p-4">
+                    <div class="p-3 rounded-3 mb-3" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.16);">
+                        <div id="adminToggleUName" class="fw-bold text-white">-</div>
+                        <small id="adminToggleUEmail" class="text-secondary">-</small>
+                    </div>
+                    <div id="adminToggleUAlert" class="p-3 rounded-3 small mb-4"></div>
+                    <div class="d-flex justify-content-end gap-2 pt-2 border-top border-secondary border-opacity-25">
+                        <button type="button" class="btn-shelf-close" data-bs-dismiss="modal"><i class="bi bi-x-lg"></i><span>Vazgeç</span></button>
+                        <button type="submit" id="adminToggleUSubmit" class="btn-form-submit px-4 py-2">Onayla</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    .admin-avatar-owner {
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(239, 68, 68, 0.22));
+        color: #fde68a;
+        border: 1px solid rgba(251, 191, 36, 0.6);
+    }
+    .admin-avatar-super {
+        background: rgba(168, 85, 247, 0.22);
+        color: #d8b4fe;
+        border: 1px solid rgba(192, 132, 252, 0.5);
+    }
+    .admin-self-pill {
+        background: rgba(168, 85, 247, 0.2);
+        color: #e9d5ff;
+        border: 1px solid rgba(192, 132, 252, 0.4);
+    }
+    .admin-store-link-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.42rem;
+        padding: 0.3rem 0.65rem;
+        border-radius: 0.55rem;
+        background: rgba(148, 163, 184, 0.08);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        color: #e2e8f0;
+        font-size: 0.82rem;
+        font-weight: 600;
+        text-decoration: none;
+        transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+    }
+    .admin-store-link-chip i {
+        color: #94a3b8;
+        transition: color 0.18s ease;
+    }
+    .admin-store-link-chip:hover {
+        background: rgba(148, 163, 184, 0.16);
+        border-color: rgba(226, 232, 240, 0.42);
+        color: #ffffff;
+    }
+    .admin-store-link-chip:hover i {
+        color: #e2e8f0;
+    }
+    .admin-store-system-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.42rem;
+        padding: 0.3rem 0.65rem;
+        border-radius: 0.55rem;
+        background: rgba(148, 163, 184, 0.06);
+        border: 1px dashed rgba(148, 163, 184, 0.34);
+        color: #cbd5e1;
+        font-size: 0.82rem;
+        font-weight: 600;
+    }
+    .admin-store-system-chip i {
+        color: #94a3b8;
+    }
+    .admin-role-badge {
+        padding: 0.38rem 0.68rem;
+        font-weight: 600;
+        font-size: 0.76rem;
+        border-radius: 0.5rem;
+    }
+    .admin-role-owner {
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(244, 63, 94, 0.2));
+        color: #fde68a;
+        border: 1px solid rgba(251, 191, 36, 0.55);
+    }
+    .admin-role-super {
+        background: rgba(168, 85, 247, 0.18);
+        color: #d8b4fe;
+        border: 1px solid rgba(192, 132, 252, 0.45);
+    }
+    .admin-role-manager {
+        background: rgba(245, 158, 11, 0.16);
+        color: #fbbf24;
+        border: 1px solid rgba(251, 191, 36, 0.42);
+    }
+    .admin-role-cashier {
+        background: rgba(14, 165, 233, 0.16);
+        color: #38bdf8;
+        border: 1px solid rgba(56, 189, 248, 0.42);
+    }
+</style>
+
+@section Scripts {
+    <script>
+        let editUserCompanyTs = null;
+        let editUserRoleTs = null;
+
+        function syncCompanyFieldByRole(roleVal, groupId, selectId, tsInstance) {
+            const isSuper = roleVal === '@AppRoles.SuperAdmin';
+            const group = document.getElementById(groupId);
+            const sel = document.getElementById(selectId);
+            if (group) group.style.display = isSuper ? 'none' : '';
+            if (sel) {
+                sel.required = !isSuper;
+                sel.disabled = isSuper;
+            }
+            if (tsInstance) {
+                if (isSuper) tsInstance.disable();
+                else tsInstance.enable();
+            }
+        }
+
+        function openAdminEditUserModal(btn) {
+            document.getElementById('adminEditUserId').value = btn.dataset.id || '';
+            const compId = btn.dataset.companyid || '';
+            const roleVal = btn.dataset.role || 'Cashier';
+            if (editUserCompanyTs) {
+                editUserCompanyTs.setValue(compId && compId !== '0' ? compId : '', true);
+            } else {
+                document.getElementById('adminEditUserCompany').value = compId;
+            }
+            if (editUserRoleTs) {
+                editUserRoleTs.setValue(roleVal, true);
+            } else {
+                document.getElementById('adminEditUserRole').value = roleVal;
+            }
+            syncCompanyFieldByRole(roleVal, 'adminEditCompanyGroup', 'adminEditUserCompany', editUserCompanyTs);
+            document.getElementById('adminEditUserFullName').value = btn.dataset.fullname || '';
+            document.getElementById('adminEditUserEmail').value = btn.dataset.email || '';
+            const phoneEl = document.getElementById('adminEditUserPhone');
+            phoneEl.value = btn.dataset.phone || '';
+            phoneEl.dispatchEvent(new Event('input'));
+            document.getElementById('adminEditUserActive').checked = btn.dataset.active === 'true';
+            document.getElementById('adminEditUserPass').value = '';
+
+            new bootstrap.Modal(document.getElementById('adminEditUserModal')).show();
+        }
+
+        function openAdminToggleUserModal(btn) {
+            const isActive = btn.dataset.active === 'true';
+            document.getElementById('adminToggleUId').value = btn.dataset.id || '';
+            document.getElementById('adminToggleUName').textContent = btn.dataset.fullname || '';
+            document.getElementById('adminToggleUEmail').textContent = btn.dataset.email || '';
+
+            const title = document.getElementById('adminToggleUTitle');
+            const alertBox = document.getElementById('adminToggleUAlert');
+            const submitBtn = document.getElementById('adminToggleUSubmit');
+
+            if (isActive) {
+                title.textContent = 'Hesabı Pasife Al';
+                alertBox.style.cssText = 'background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.28); color: #fca5a5;';
+                alertBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>Bu kullanıcıyı <strong>pasife almak</strong> istediğinize emin misiniz? Açık oturumu kapatılacaktır.';
+                submitBtn.style.background = 'linear-gradient(135deg, #ef4444, #dc2626)';
+                submitBtn.innerHTML = '<i class="bi bi-person-slash"></i><span>Evet, Pasife Al</span>';
+            } else {
+                title.textContent = 'Hesabı Aktif Et';
+                alertBox.style.cssText = 'background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.28); color: #6ee7b7;';
+                alertBox.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Bu kullanıcıyı tekrar <strong>aktif etmek</strong> istediğinize emin misiniz?';
+                submitBtn.style.background = '';
+                submitBtn.innerHTML = '<i class="bi bi-person-check-fill"></i><span>Evet, Aktif Et</span>';
+            }
+
+            new bootstrap.Modal(document.getElementById('adminToggleUserModal')).show();
+        }
+
+        function toggleUserPass(id, btn) {
+            const input = document.getElementById(id);
+            if (!input) return;
+            const isPass = input.type === 'password';
+            input.type = isPass ? 'text' : 'password';
+            btn.innerHTML = isPass ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+        }
+
+        function copyAdminUserEmail(email, btn) {
+            if (!navigator.clipboard) return;
+            navigator.clipboard.writeText(email).then(() => {
+                btn.innerHTML = '<i class="bi bi-check2 text-success small"></i>';
+                setTimeout(() => {
+                    btn.innerHTML = '<i class="bi bi-clipboard small"></i>';
+                }, 1400);
+            });
+        }
+
+        function bindTrPhone(id, hintId) {
+            const el = document.getElementById(id);
+            const hint = document.getElementById(hintId);
+            if (!el) return;
+            el.addEventListener('input', function () {
+                let d = (el.value || '').replace(/\D/g, '').slice(0, 11);
+                if (d.length > 0 && d[0] !== '0') d = ('0' + d).slice(0, 11);
+                const p = [];
+                if (d.length > 0) p.push(d.slice(0, 4));
+                if (d.length > 4) p.push(d.slice(4, 7));
+                if (d.length > 7) p.push(d.slice(7, 9));
+                if (d.length > 9) p.push(d.slice(9, 11));
+                el.value = p.join(' ');
+                if (d.length === 0) {
+                    el.setCustomValidity('Telefon numarası zorunludur.');
+                    if (hint) { hint.className = 'text-secondary d-block mt-1'; hint.textContent = '0 ile başlayan 11 haneli telefon numarası giriniz.'; }
+                } else if (d.length < 11) {
+                    el.setCustomValidity('0 ile başlayan 11 haneli telefon numarası giriniz.');
+                    if (hint) { hint.className = 'text-warning d-block mt-1'; hint.textContent = `Eksik numara (${d.length}/11 hane).`; }
+                } else {
+                    el.setCustomValidity('');
+                    if (hint) { hint.className = 'text-success d-block mt-1'; hint.textContent = 'Geçerli telefon numarası formatı.'; }
+                }
+            });
+        }
+        bindTrPhone('adminCreateUserPhone', 'adminCreateUserPhoneHint');
+        bindTrPhone('adminEditUserPhone', 'adminEditUserPhoneHint');
+
+        (function () {
+            const compFilterEl = document.getElementById('adminUsersCompanyFilter');
+            if (compFilterEl) {
+                new TomSelect(compFilterEl, {
+                    dropdownParent: 'body',
+                    create: false,
+                    allowEmptyOption: true,
+                    onItemAdd: function () { this.setTextboxValue(''); this.blur(); }
+                });
+            }
+            const roleFilterEl = document.getElementById('adminUsersRoleFilter');
+            if (roleFilterEl) {
+                new TomSelect(roleFilterEl, {
+                    dropdownParent: 'body',
+                    create: false,
+                    controlInput: null,
+                    allowEmptyOption: false
+                });
+            }
+
+            // Yeni Kullanıcı & Kullanıcı Düzenle modallarındaki Mağaza ve Rol TomSelect'leri
+            let createCompTs = null;
+            const createCompEl = document.getElementById('adminCreateUserCompany');
+            if (createCompEl) {
+                createCompTs = new TomSelect(createCompEl, {
+                    dropdownParent: 'body',
+                    create: false,
+                    allowEmptyOption: false,
+                    onItemAdd: function () { this.setTextboxValue(''); this.blur(); }
+                });
+            }
+            const createRoleEl = document.getElementById('adminCreateUserRole');
+            if (createRoleEl) {
+                new TomSelect(createRoleEl, {
+                    dropdownParent: 'body',
+                    create: false,
+                    controlInput: null,
+                    allowEmptyOption: false,
+                    onChange: function (val) {
+                        syncCompanyFieldByRole(val, 'adminCreateCompanyGroup', 'adminCreateUserCompany', createCompTs);
+                    }
+                });
+                syncCompanyFieldByRole(createRoleEl.value, 'adminCreateCompanyGroup', 'adminCreateUserCompany', createCompTs);
+            }
+
+            const editCompEl = document.getElementById('adminEditUserCompany');
+            if (editCompEl) {
+                editUserCompanyTs = new TomSelect(editCompEl, {
+                    dropdownParent: 'body',
+                    create: false,
+                    allowEmptyOption: false,
+                    onItemAdd: function () { this.setTextboxValue(''); this.blur(); }
+                });
+            }
+            const editRoleEl = document.getElementById('adminEditUserRole');
+            if (editRoleEl) {
+                editUserRoleTs = new TomSelect(editRoleEl, {
+                    dropdownParent: 'body',
+                    create: false,
+                    controlInput: null,
+                    allowEmptyOption: false,
+                    onChange: function (val) {
+                        syncCompanyFieldByRole(val, 'adminEditCompanyGroup', 'adminEditUserCompany', editUserCompanyTs);
+                    }
+                });
+            }
+        })();
+    </script>
+}

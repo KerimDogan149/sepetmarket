@@ -10,9 +10,12 @@ public class AppUser : IdentityUser
     public string FullName { get; set; } = string.Empty;
 
     /// <summary>
-    /// İleride Multi-Tenant yapısına geçildiğinde kullanıcının bağlı olduğu mağaza kimliği.
+    /// Kullanıcının bağlı olduğu mağaza (Company) kimliği.
+    /// Sistem sahibi (SuperAdmin) kullanıcıları için null olabilir.
     /// </summary>
-    public int StoreId { get; set; } = 1;
+    public int? CompanyId { get; set; }
+
+    public Company? Company { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 

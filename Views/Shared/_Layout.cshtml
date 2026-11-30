@@ -1,20 +1,42 @@
 @using SepetMarket.Data
+@using SepetMarket.Services
 @using Microsoft.EntityFrameworkCore
 @inject AppDbContext DbContext
+@inject ITenantService TenantService
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
     var isHomeLauncher = currentController == "Home" && currentAction == "Index";
     var isDashboard = currentController == "Home" && currentAction == "Dashboard";
     var isPosScreen = currentController == "Pos";
-    var isAdmin = User.IsInRole(DbSeeder.RoleAdmin);
+    var isSuperAdmin = TenantService.IsSuperAdmin;
+    var isAdmin = User.IsInRole(AppRoles.CompanyAdmin) || isSuperAdmin;
+
+    var activeCompany = TenantService.HasTenant
+        ? await DbContext.Companies
+            .AsNoTracking()
+            .Where(c => c.Id == TenantService.RequiredCompanyId)
+            .Select(c => new { c.Id, c.Name, c.Code })
+            .FirstOrDefaultAsync()
+        : null;
+    var activeStoreLabel = activeCompany != null
+        ? activeCompany.Name.ToUpper(new System.Globalization.CultureInfo("tr-TR"))
+        : (isSuperAdmin ? "SİSTEM YÖNETİMİ" : TenantService.CompanyName.ToUpper(new System.Globalization.CultureInfo("tr-TR")));
 
     int criticalStockCount = 0;
-    if (isAdmin)
+    if (isAdmin && TenantService.HasTenant)
     {
         criticalStockCount = await DbContext.Products
             .AsNoTracking()
             .CountAsync(p => p.IsActive && p.StockQuantity <= p.CriticalStockLevel);
+    }
+
+    int answeredTicketsCount = 0;
+    if (TenantService.HasTenant)
+    {
+        answeredTicketsCount = await DbContext.SupportTickets
+            .AsNoTracking()
+            .CountAsync(t => t.Status == SepetMarket.Models.Enums.SupportTicketStatus.Answered);
     }
 }
 <!DOCTYPE html>
@@ -107,27 +129,53 @@
                         <i class="bi bi-wallet2"></i>
                         <span>Gider İşlemleri</span>
                     </a>
+                    <a class="sidebar-link @(currentController == "Users" ? "active" : "")"
+                       asp-controller="Users" asp-action="Index">
+                        <i class="bi bi-people-fill"></i>
+                        <span>Personel Yönetimi</span>
+                    </a>
                 }
+
+                <div class="sidebar-section-title mt-2">Yardım & Destek</div>
+                <a class="sidebar-link @(currentController == "Support" ? "active" : "") d-flex align-items-center justify-content-between"
+                   asp-controller="Support" asp-action="Index">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-headset"></i>
+                        <span>Destek Talepleri</span>
+                    </div>
+                    @if (answeredTicketsCount > 0)
+                    {
+                        <span class="badge rounded-pill bg-success bg-opacity-25 text-success ms-auto" title="@answeredTicketsCount yanıtlanmış destek talebi">
+                            @answeredTicketsCount
+                        </span>
+                    }
+                </a>
             </nav>
 
             <!-- Sol Alt: Mağaza Rozeti, Eşit Uzunlukta Mail & Rol ve Modern Çıkış Butonu -->
             <div class="sidebar-footer">
-                <div class="store-highlight-badge">
-                    <span class="d-flex align-items-center gap-2">
-                        <i class="bi bi-shop-window fs-6"></i>
-                        <span>MERKEZ MAĞAZA #1</span>
+                <div class="store-highlight-badge" title="@(activeCompany != null ? $"{activeCompany.Name} ({activeCompany.Code})" : activeStoreLabel)">
+                    <span class="d-flex align-items-center gap-2 text-truncate">
+                        <i class="bi bi-shop-window fs-6 flex-shrink-0"></i>
+                        <span class="text-truncate">@activeStoreLabel</span>
                     </span>
-                    <span class="store-highlight-dot" title="Aktif Mağaza"></span>
+                    <span class="store-highlight-dot flex-shrink-0" title="Aktif Mağaza"></span>
                 </div>
 
                 <div class="user-info-box">
                     <div class="user-email-bar" title="@User.Identity?.Name">
                         <i class="bi bi-person-circle me-1 text-secondary"></i>@User.Identity?.Name
                     </div>
-                    @if (isAdmin)
+                    @if (isSuperAdmin)
                     {
                         <span class="user-role-bar user-role-admin">
-                            <i class="bi bi-shield-check me-1"></i>Yönetici (Admin)
+                            <i class="bi bi-stars me-1"></i>Sistem Sahibi (SuperAdmin)
+                        </span>
+                    }
+                    else if (isAdmin)
+                    {
+                        <span class="user-role-bar user-role-admin">
+                            <i class="bi bi-shield-check me-1"></i>Mağaza Yöneticisi
                         </span>
                     }
                     else
@@ -138,7 +186,19 @@
                     }
                 </div>
 
-                <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                @if (TenantService.IsImpersonating)
+                {
+                    <form asp-area="Admin" asp-controller="Companies" asp-action="ExitCompany" method="post" class="m-0 mb-2">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn-finance-zreport w-100 justify-content-center py-2" style="font-size: 0.78rem;">
+                            <i class="bi bi-stars"></i>
+                            <span>Sistem Paneline Dön</span>
+                        </button>
+                    </form>
+                }
+
+                <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                    @Html.AntiForgeryToken()
                     <button type="submit" class="btn-logout-modern">
                         <i class="bi bi-power fs-6"></i>
                         <span>Güvenli Çıkış Yap</span>
@@ -149,6 +209,28 @@
 
         <!-- Ana İçerik Alanı -->
         <div class="app-main @(isHomeLauncher ? "home-launcher-main" : "") @(isPosScreen ? "pos-fullscreen-main" : "")">
+            @if (TenantService.IsImpersonating)
+            {
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-2"
+                     style="background: linear-gradient(90deg, rgba(139, 92, 246, 0.24), rgba(245, 158, 11, 0.20)); border-bottom: 1px solid rgba(251, 191, 36, 0.35);">
+                    <div class="d-flex align-items-center gap-2 small">
+                        <span class="badge rounded-pill bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50 px-2 py-1">
+                            <i class="bi bi-stars me-1"></i>Sistem Sahibi Modu
+                        </span>
+                        <span class="text-white">
+                            Şu anda <strong class="text-warning">@(activeCompany?.Name ?? activeStoreLabel)</strong> mağazasını görüntülüyor ve yönetiyorsunuz.
+                        </span>
+                    </div>
+                    <form asp-area="Admin" asp-controller="Companies" asp-action="ExitCompany" method="post" class="m-0">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="dash-quick-btn q-amber py-1 px-3" style="font-size: 0.78rem;">
+                            <i class="bi bi-arrow-left-circle-fill"></i>
+                            <span>Sistem Paneline Dön</span>
+                        </button>
+                    </form>
+                </div>
+            }
+
             @if (!isPosScreen)
             {
                 <header class="app-topbar">

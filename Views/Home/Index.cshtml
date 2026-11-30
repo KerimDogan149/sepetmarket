@@ -1,7 +1,6 @@
-@using SepetMarket.Data
 @{
     ViewData["Title"] = "Ana Menü";
-    var isAdmin = User.IsInRole(DbSeeder.RoleAdmin);
+    var isAdmin = User.IsInRole(AppRoles.CompanyAdmin) || User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.SystemOwner);
 }
 
 <div class="container" style="max-width: 1180px;">

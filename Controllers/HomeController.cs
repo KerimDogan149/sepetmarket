@@ -3,10 +3,12 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using SepetMarket.Constants;
 using SepetMarket.Data;
 using SepetMarket.Models;
 using SepetMarket.Models.Enums;
 using SepetMarket.Models.ViewModels;
+using SepetMarket.Services;
 
 namespace SepetMarket.Controllers;
 
@@ -14,21 +16,32 @@ namespace SepetMarket.Controllers;
 public class HomeController : Controller
 {
     private readonly AppDbContext _context;
+    private readonly ITenantService _tenantService;
 
-    public HomeController(AppDbContext context)
+    public HomeController(AppDbContext context, ITenantService tenantService)
     {
         _context = context;
+        _tenantService = tenantService;
     }
 
     // Ana Menü (F1 - F8 Renkli Kutu Başlangıç Ekranı)
     public IActionResult Index()
     {
+        if (_tenantService.IsSuperAdmin && !_tenantService.IsImpersonating)
+        {
+            return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
+        }
+
         return View();
     }
 
     // Özet Panel (Günlük Ciro, 7 Günlük Trend, En Çok Satanlar, Kritik Stoklar ve Son Satışlar)
     public async Task<IActionResult> Dashboard()
     {
+        if (_tenantService.IsSuperAdmin && !_tenantService.IsImpersonating)
+        {
+            return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
+        }
         var today = DateTime.Today;
         var tomorrow = today.AddDays(1);
         var yesterday = today.AddDays(-1);

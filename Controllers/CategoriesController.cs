@@ -1,13 +1,14 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using SepetMarket.Constants;
 using SepetMarket.Data;
 using SepetMarket.Models.Entities;
 using SepetMarket.Models.ViewModels;
 
 namespace SepetMarket.Controllers;
 
-[Authorize(Roles = DbSeeder.RoleAdmin)]
+[Authorize(Roles = AppRoles.CompanyManagers)]
 public class CategoriesController : Controller
 {
     private readonly AppDbContext _context;
@@ -126,7 +127,6 @@ public class CategoriesController : Controller
     public async Task<IActionResult> Delete(int id)
     {
         var category = await _context.Categories
-            .Include(c => c.Products)
             .FirstOrDefaultAsync(c => c.Id == id);
 
         if (category == null)
@@ -134,9 +134,10 @@ public class CategoriesController : Controller
             return NotFound();
         }
 
-        if (category.Products.Any())
+        var linkedProductCount = await _context.Products.CountAsync(p => p.CategoryId == id);
+        if (linkedProductCount > 0)
         {
-            TempData["Error"] = $"'{category.Name}' kategorisine bağlı {category.Products.Count} adet ürün bulunduğu için silinemez. Bunun yerine düzenleyip pasife alabilirsiniz.";
+            TempData["Error"] = $"'{category.Name}' kategorisine bağlı {linkedProductCount} adet ürün bulunduğu için silinemez. Bunun yerine düzenleyip pasife alabilirsiniz.";
             return RedirectToAction(nameof(Index));
         }
 

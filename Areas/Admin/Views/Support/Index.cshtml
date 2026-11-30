@@ -1,0 +1,390 @@
+@model SepetMarket.Areas.Admin.Models.AdminSupportIndexViewModel
+@using SepetMarket.Models.Enums
+@using SepetMarket.Models.ViewModels
+@{
+    ViewData["Title"] = "Destek Talepleri";
+    var isFiltered = !string.IsNullOrWhiteSpace(Model.Search)
+        || Model.CompanyIdFilter.HasValue
+        || Model.StatusFilter != "all"
+        || Model.PriorityFilter != "all"
+        || Model.CategoryFilter != "all";
+
+    static string PriorityCss(SupportTicketPriority p) => p switch
+    {
+        SupportTicketPriority.Urgent => "at-prio-urgent",
+        SupportTicketPriority.High => "at-prio-high",
+        SupportTicketPriority.Normal => "at-prio-normal",
+        _ => "at-prio-low"
+    };
+
+    static string StatusCss(SupportTicketStatus s) => s switch
+    {
+        SupportTicketStatus.Open => "at-status-open",
+        SupportTicketStatus.InProgress => "at-status-progress",
+        SupportTicketStatus.Answered => "at-status-answered",
+        _ => "at-status-closed"
+    };
+}
+
+<!-- 1. Hero Bandı -->
+<div class="card finance-hero-card mb-4">
+    <div class="card-body p-3 px-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="finance-hero-icon admin-hero-icon">
+                    <i class="bi bi-headset"></i>
+                </div>
+                <div>
+                    <h5 class="fw-bold text-white mb-1">
+                        Mağaza Destek Talepleri ·
+                        <span class="@(Model.WaitingReplyCount > 0 ? "text-warning" : "text-success")">
+                            @(Model.WaitingReplyCount > 0 ? $"{Model.WaitingReplyCount} Yanıt Bekleyen" : "Tüm Talepler Güncel")
+                        </span>
+                    </h5>
+                    <small class="text-secondary" style="font-size: 0.78rem;">
+                        Tüm mağazalardan gelen destek taleplerini yanıtlayın, durumlarını yönetin veya tek tıkla mağazaya bağlanın
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. 4'lü KPI Kartları -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card finance-kpi-card kpi-cyan h-100" style="animation-delay: 0.04s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Toplam Talep</div>
+                    <h4 class="fw-bold mb-1 text-info font-monospace">@Model.TotalCount</h4>
+                    <small class="text-secondary">Tüm mağazalardan gelen</small>
+                </div>
+                <div class="stat-icon bg-info bg-opacity-25 text-info finance-kpi-icon">
+                    <i class="bi bi-ticket-detailed-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a asp-area="Admin" asp-controller="Support" asp-action="Index" asp-route-status="@SupportTicketStatus.Open"
+           class="card stat-card finance-kpi-card kpi-amber h-100 text-decoration-none" style="animation-delay: 0.1s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Yanıt Bekleyen</div>
+                    <h4 class="fw-bold mb-1 text-warning font-monospace">@Model.WaitingReplyCount</h4>
+                    <small class="text-secondary">Açık ve incelenen talepler</small>
+                </div>
+                <div class="stat-icon bg-warning bg-opacity-25 text-warning finance-kpi-icon">
+                    <i class="bi bi-hourglass-split"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a asp-area="Admin" asp-controller="Support" asp-action="Index" asp-route-priority="@SupportTicketPriority.Urgent"
+           class="card stat-card finance-kpi-card kpi-rose h-100 text-decoration-none" style="animation-delay: 0.16s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Acil / Yüksek Öncelik</div>
+                    <h4 class="fw-bold mb-1 @(Model.UrgentOrHighOpenCount > 0 ? "text-danger" : "text-white") font-monospace">@Model.UrgentOrHighOpenCount</h4>
+                    <small class="text-secondary">Öncelikli açık talepler</small>
+                </div>
+                <div class="stat-icon bg-danger bg-opacity-25 text-danger finance-kpi-icon">
+                    <i class="bi bi-exclamation-diamond-fill"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a asp-area="Admin" asp-controller="Support" asp-action="Index" asp-route-status="@SupportTicketStatus.Closed"
+           class="card stat-card finance-kpi-card kpi-emerald h-100 text-decoration-none" style="animation-delay: 0.22s;">
+            <div class="card-body d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-secondary small fw-semibold mb-1">Çözülen Talepler</div>
+                    <h4 class="fw-bold mb-1 text-success font-monospace">@Model.ClosedCount</h4>
+                    <small class="text-secondary">Tamamlanıp kapatılan</small>
+                </div>
+                <div class="stat-icon bg-success bg-opacity-25 text-success finance-kpi-icon">
+                    <i class="bi bi-check2-circle"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- 3. Ferah 2 Satırlı Filtre Çubuğu -->
+<div class="card dark-panel-card mb-4">
+    <div class="card-body p-3">
+        <form method="get" asp-area="Admin" asp-controller="Support" asp-action="Index" class="row g-3 align-items-center">
+            <div class="col-12 col-lg-4">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon"><i class="bi bi-search"></i></span>
+                    <input type="text" name="search" value="@Model.Search" class="pos-capsule-input"
+                           placeholder="Talep no, konu, mağaza veya kişi ara..." autocomplete="off" />
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-4">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon"><i class="bi bi-shop-window"></i></span>
+                    <select name="companyId" id="adminSupportCompanyFilter" autocomplete="off">
+                        <option value="">Tüm Mağazalar</option>
+                        @foreach (var c in Model.Companies)
+                        {
+                            <option value="@c.Id" selected="@(Model.CompanyIdFilter == c.Id)">@c.Name (@c.Code)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-4">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon icon-amber"><i class="bi bi-tags"></i></span>
+                    <select name="category" id="adminSupportCategoryFilter" autocomplete="off">
+                        <option value="all" selected="@(Model.CategoryFilter == "all")">Tüm Kategoriler</option>
+                        @foreach (SupportTicketCategory cat in Enum.GetValues(typeof(SupportTicketCategory)))
+                        {
+                            <option value="@cat" selected="@(Model.CategoryFilter == cat.ToString())">@SupportTicketDisplayHelper.CategoryLabel(cat)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div class="col-sm-6 col-lg-3">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon icon-purple"><i class="bi bi-flag"></i></span>
+                    <select name="status" id="adminSupportStatusFilter" autocomplete="off">
+                        <option value="all" selected="@(Model.StatusFilter == "all")">Tüm Durumlar</option>
+                        @foreach (SupportTicketStatus st in Enum.GetValues(typeof(SupportTicketStatus)))
+                        {
+                            <option value="@st" selected="@(Model.StatusFilter == st.ToString())">@SupportTicketDisplayHelper.StatusLabel(st)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="pos-field-capsule">
+                    <span class="pos-field-icon at-icon-rose"><i class="bi bi-exclamation-diamond"></i></span>
+                    <select name="priority" id="adminSupportPriorityFilter" autocomplete="off">
+                        <option value="all" selected="@(Model.PriorityFilter == "all")">Tüm Öncelikler</option>
+                        @foreach (SupportTicketPriority pr in Enum.GetValues(typeof(SupportTicketPriority)))
+                        {
+                            <option value="@pr" selected="@(Model.PriorityFilter == pr.ToString())">@SupportTicketDisplayHelper.PriorityLabel(pr)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="col-12 col-lg-auto ms-lg-auto d-flex justify-content-lg-end gap-2">
+                <button type="submit" class="btn-filter-submit">
+                    <i class="bi bi-funnel-fill"></i>
+                    <span>Filtrele</span>
+                </button>
+                @if (isFiltered)
+                {
+                    <a asp-area="Admin" asp-controller="Support" asp-action="Index" class="btn-filter-reset">
+                        <i class="bi bi-x-circle-fill"></i>
+                        <span>Temizle</span>
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 4. Destek Talepleri Tablosu -->
+<div class="card dark-panel-card finance-kpi-card kpi-cyan">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0" style="--bs-table-bg: transparent;">
+                <thead>
+                    <tr class="text-secondary small border-bottom border-secondary border-opacity-25">
+                        <th class="ps-4 py-3">Talep</th>
+                        <th class="py-3">Mağaza</th>
+                        <th class="py-3">Son Güncelleme</th>
+                        <th class="py-3 text-center">Durum</th>
+                        <th class="pe-4 py-3 text-end">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Tickets.Any())
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center py-5 text-secondary">
+                                <i class="bi bi-headset fs-1 d-block mb-2 opacity-50"></i>
+                                Eşleşen destek talebi bulunamadı.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var t in Model.Tickets)
+                        {
+                            var barCls = t.Status == SupportTicketStatus.Closed
+                                ? "at-bar-closed"
+                                : t.Priority switch
+                                {
+                                    SupportTicketPriority.Urgent => "at-bar-urgent",
+                                    SupportTicketPriority.High => "at-bar-high",
+                                    SupportTicketPriority.Normal => "at-bar-normal",
+                                    _ => "at-bar-low"
+                                };
+                            var statusIcon = t.Status switch
+                            {
+                                SupportTicketStatus.Open => "bi-circle-fill",
+                                SupportTicketStatus.InProgress => "bi-search",
+                                SupportTicketStatus.Answered => "bi-reply-fill",
+                                _ => "bi-check-lg"
+                            };
+                            <tr class="at-ticket-row @(t.Status == SupportTicketStatus.Closed ? "at-row-closed" : "")">
+                                <td class="ps-4 py-3">
+                                    <div class="d-flex align-items-stretch gap-3">
+                                        <span class="at-prio-bar @barCls flex-shrink-0"></span>
+                                        <div class="min-w-0">
+                                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                <a asp-area="Admin" asp-controller="Support" asp-action="Details" asp-route-id="@t.Id"
+                                                   class="fw-bold text-white text-decoration-none at-link">
+                                                    @t.Subject
+                                                </a>
+                                                <span class="at-prio-tag @PriorityCss(t.Priority)">
+                                                    @SupportTicketDisplayHelper.PriorityLabel(t.Priority)
+                                                </span>
+                                            </div>
+                                            <div class="d-flex align-items-center gap-2 flex-wrap mt-1 text-secondary" style="font-size: 0.76rem;">
+                                                <span class="text-info font-monospace">@t.TicketNo</span>
+                                                <span class="opacity-50">·</span>
+                                                <span>@SupportTicketDisplayHelper.CategoryLabel(t.Category)</span>
+                                                <span class="opacity-50">·</span>
+                                                <span><i class="bi bi-chat-left-text me-1 opacity-75"></i>@t.MessageCount</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="py-3">
+                                    <a asp-area="Admin" asp-controller="Companies" asp-action="Details" asp-route-id="@t.CompanyId"
+                                       class="at-store-link d-inline-flex align-items-center gap-1 fw-semibold text-decoration-none">
+                                        <i class="bi bi-shop-window text-secondary"></i>
+                                        <span>@t.CompanyName</span>
+                                    </a>
+                                    <small class="text-secondary d-block mt-1" style="font-size: 0.74rem;">@t.CreatedByName</small>
+                                </td>
+                                <td class="py-3 text-nowrap">
+                                    <div class="text-light small font-monospace">@t.LastMessageAt.ToString("dd.MM.yyyy")</div>
+                                    <small class="text-secondary font-monospace" style="font-size: 0.72rem;">@t.LastMessageAt.ToString("HH:mm")</small>
+                                </td>
+                                <td class="py-3 text-center text-nowrap">
+                                    <span class="at-pill @StatusCss(t.Status)">
+                                        <i class="bi @statusIcon me-1" style="font-size: @(t.Status == SupportTicketStatus.Open ? "0.45rem" : "0.72rem");"></i>
+                                        @SupportTicketDisplayHelper.StatusLabel(t.Status)
+                                    </span>
+                                </td>
+                                <td class="pe-4 py-3 text-end text-nowrap">
+                                    <div class="d-inline-flex align-items-center gap-2">
+                                        <a asp-area="Admin" asp-controller="Support" asp-action="Details" asp-route-id="@t.Id"
+                                           class="at-open-btn" title="Talebi İncele &amp; Yanıtla">
+                                            <i class="bi bi-chat-right-text"></i>
+                                            <span>İncele</span>
+                                        </a>
+                                        <form asp-area="Admin" asp-controller="Companies" asp-action="EnterCompany" asp-route-id="@t.CompanyId" method="post" class="d-inline m-0">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn-enter-store" title="Destek için bu mağazanın ekranına gir">
+                                                <i class="bi bi-box-arrow-in-right"></i>
+                                                <span>Gir</span>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @await Component.InvokeAsync("Pagination", Model.PagedTickets)
+    </div>
+</div>
+
+<style>
+    .at-link:hover { color: #7dd3fc !important; }
+    .at-row-closed { opacity: 0.78; }
+    .at-row-closed:hover { opacity: 1; }
+    .at-icon-rose {
+        background: rgba(244, 63, 94, 0.16) !important;
+        color: #fb7185 !important;
+        border-color: rgba(244, 63, 94, 0.35) !important;
+    }
+    .at-prio-bar {
+        width: 3px;
+        border-radius: 999px;
+        min-height: 36px;
+    }
+    .at-bar-urgent { background: #ef4444; box-shadow: 0 0 10px rgba(239, 68, 68, 0.55); }
+    .at-bar-high { background: #f59e0b; }
+    .at-bar-normal { background: #38bdf8; }
+    .at-bar-low { background: #64748b; }
+    .at-bar-closed { background: rgba(148, 163, 184, 0.3); }
+
+    .at-prio-tag {
+        display: inline-flex; align-items: center; padding: 0.12rem 0.48rem;
+        border-radius: 0.4rem; font-size: 0.68rem; font-weight: 600;
+    }
+    .at-prio-urgent { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.42); }
+    .at-prio-high { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.38); }
+    .at-prio-normal { background: rgba(56, 189, 248, 0.12); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3); }
+    .at-prio-low { background: rgba(148, 163, 184, 0.12); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.24); }
+
+    .at-store-link { color: #e2e8f0; font-size: 0.86rem; transition: color 0.16s ease; }
+    .at-store-link:hover { color: #7dd3fc; }
+    .at-store-link:hover i { color: #7dd3fc !important; }
+
+    .at-pill {
+        display: inline-flex; align-items: center; padding: 0.3rem 0.72rem;
+        border-radius: 999px; font-size: 0.74rem; font-weight: 600;
+    }
+    .at-status-open { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(251, 191, 36, 0.42); }
+    .at-status-progress { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border: 1px solid rgba(192, 132, 252, 0.42); }
+    .at-status-answered { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.42); }
+    .at-status-closed { background: rgba(148, 163, 184, 0.12); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.25); }
+
+    .at-open-btn {
+        display: inline-flex; align-items: center; gap: 0.38rem;
+        padding: 0.38rem 0.78rem; border-radius: 0.65rem;
+        font-size: 0.78rem; font-weight: 600;
+        color: #e2e8f0; text-decoration: none;
+        background: rgba(148, 163, 184, 0.12);
+        border: 1px solid rgba(148, 163, 184, 0.26);
+        transition: all 0.18s ease;
+    }
+    .at-open-btn:hover {
+        background: rgba(56, 189, 248, 0.18);
+        border-color: rgba(56, 189, 248, 0.48);
+        color: #ffffff;
+        transform: translateY(-1px);
+    }
+</style>
+
+@section Scripts {
+    <script>
+        (function () {
+            const compEl = document.getElementById('adminSupportCompanyFilter');
+            if (compEl) {
+                new TomSelect(compEl, {
+                    dropdownParent: 'body',
+                    create: false,
+                    allowEmptyOption: true,
+                    onItemAdd: function () { this.setTextboxValue(''); this.blur(); }
+                });
+            }
+            ['adminSupportCategoryFilter', 'adminSupportStatusFilter', 'adminSupportPriorityFilter'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    new TomSelect(el, {
+                        dropdownParent: 'body',
+                        create: false,
+                        controlInput: null,
+                        allowEmptyOption: false
+                    });
+                }
+            });
+        })();
+    </script>
+}
